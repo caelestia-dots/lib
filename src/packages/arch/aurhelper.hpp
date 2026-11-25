@@ -46,6 +46,7 @@ private:
 
 [[nodiscard]] std::optional<AurHelper> findAurHelper();
 [[nodiscard]] bool isPackageName(const QString& name);
+[[nodiscard]] bool isLocalPackage(const QString& name); // "local:<absolute directory>"
 [[nodiscard]] QProcessEnvironment transactionEnvironment(Mode mode);
 [[nodiscard]] Command command(Mode mode, std::optional<AurHelper> helper, const QStringList& operation);
 [[nodiscard]] QList<Update> parseAurUpdates(const QString& output);

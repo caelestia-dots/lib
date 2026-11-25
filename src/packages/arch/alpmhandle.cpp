@@ -161,18 +161,28 @@ std::optional<QString> AlpmHandle::refresh() {
     return failure;
 }
 
+Package AlpmHandle::toPackage(alpm_pkg_t* local) const {
+    const auto* db = syncDbFor(local);
+    return {
+        .name = str(alpm_pkg_get_name(local)),
+        .version = str(alpm_pkg_get_version(local)),
+        .source = db ? str(alpm_db_get_name(db)) : QString(),
+    };
+}
+
 QList<Package> AlpmHandle::installed() const {
     QList<Package> packages;
-    for (const auto* i = alpm_db_get_pkgcache(alpm_get_localdb(m_handle)); i; i = alpm_list_next(i)) {
-        auto* const local = static_cast<alpm_pkg_t*>(i->data);
-        const auto* db = syncDbFor(local);
-        packages << Package{
-            .name = str(alpm_pkg_get_name(local)),
-            .version = str(alpm_pkg_get_version(local)),
-            .source = db ? str(alpm_db_get_name(db)) : QString(),
-        };
-    }
+    for (const auto* i = alpm_db_get_pkgcache(alpm_get_localdb(m_handle)); i; i = alpm_list_next(i))
+        packages << toPackage(static_cast<alpm_pkg_t*>(i->data));
     return packages;
+}
+
+std::optional<Package> AlpmHandle::satisfier(const QString& name) const {
+    auto* const local =
+        alpm_find_satisfier(alpm_db_get_pkgcache(alpm_get_localdb(m_handle)), name.toUtf8().constData());
+    if (!local)
+        return std::nullopt;
+    return toPackage(local);
 }
 
 QList<Update> AlpmHandle::updates() const {

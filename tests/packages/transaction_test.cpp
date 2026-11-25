@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 
 #include <memory>
+#include <stdexcept>
 
 #include "common.hpp"
 #include "processtransaction.hpp"
@@ -92,6 +93,68 @@ private slots:
         QVERIFY(transaction->running());
         transaction.reset();
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(marker), 5000);
+    }
+
+    void inheritedStdioFinishesWithoutOutput() {
+        const ProcessTransaction transaction(u"true"_s, {}, env(u"0"_s), true);
+        QSignalSpy finished(&transaction, &Transaction::finished);
+        QVERIFY(finished.wait());
+        QVERIFY(transaction.succeeded());
+        QVERIFY(transaction.output().isEmpty());
+    }
+
+    void runsInWorkingDirectory() {
+        const auto dir = m_root.filePath(u"cwd"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const ProcessTransaction transaction(u"pwd"_s, {}, env(u"0"_s), false, dir);
+        QSignalSpy finished(&transaction, &Transaction::finished);
+        QVERIFY(finished.wait());
+        QVERIFY(transaction.succeeded());
+        QCOMPARE(transaction.output().size(), 1);
+        QCOMPARE(QFileInfo(transaction.output().first()).canonicalFilePath(), QFileInfo(dir).canonicalFilePath());
+    }
+
+    void resultResolvesOnSuccess() {
+        const ProcessTransaction transaction(m_program, {}, env(u"0"_s), false);
+        QSignalSpy finished(&transaction, &Transaction::finished);
+        auto future = transaction.result();
+        QVERIFY(finished.wait());
+        future.waitForFinished();
+        QVERIFY(future.isValid() && !future.isCanceled());
+        QVERIFY(!future.result().isValid());
+    }
+
+    void resultFailsWithOutput() {
+        const auto transaction = Transaction::failed(u"nope"_s);
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        auto future = transaction->result();
+        QVERIFY(finished.wait());
+        try {
+            future.waitForFinished();
+            QFAIL("expected an exception");
+        } catch (const std::runtime_error& e) {
+            QCOMPARE(QString::fromUtf8(e.what()), u"nope"_s);
+        }
+    }
+
+    void resultIsPendingUntilFinished() {
+        const ProcessTransaction transaction(m_program, {}, env(u"0"_s), false);
+        QSignalSpy finished(&transaction, &Transaction::finished);
+        auto future = transaction.result();
+        QVERIFY(transaction.running());
+        QVERIFY(!future.isFinished());
+        QVERIFY(finished.wait());
+        future.waitForFinished();
+        QVERIFY(future.isFinished());
+    }
+
+    void resultTakenAfterFinishStillResolves() {
+        const ProcessTransaction transaction(m_program, {}, env(u"0"_s), false);
+        QSignalSpy finished(&transaction, &Transaction::finished);
+        QVERIFY(finished.wait());
+        const auto future = transaction.result();
+        QVERIFY(future.isFinished());
+        QVERIFY(future.isValid() && !future.isCanceled());
     }
 
     void failedFinishesAsynchronously() {

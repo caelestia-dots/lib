@@ -6,7 +6,9 @@
 #include <qobjectdefs.h>
 #include <qstring.h>
 #include <qstringlist.h>
+#include <qstringview.h>
 #include <qtypes.h>
+#include <qvariant.h>
 
 #include <memory>
 
@@ -61,17 +63,22 @@ struct UpdateCheck {
     bool operator==(const UpdateCheck&) const = default;
 };
 
+constexpr QStringView k_localPrefix = u"local:";
+
 class Transaction : public QObject {
     Q_OBJECT
 
 public:
-    Transaction() = default;
+    Transaction();
+    ~Transaction() override;
 
     [[nodiscard]] static std::unique_ptr<Transaction> failed(const QString& reason);
 
     [[nodiscard]] bool running() const;
     [[nodiscard]] bool succeeded() const;
     [[nodiscard]] const QStringList& output() const;
+    // Fails with std::runtime_error carrying the output when the transaction fails
+    [[nodiscard]] QFuture<QVariant> result() const;
 
     virtual void cancel() {}
 
@@ -81,10 +88,13 @@ signals:
 
 protected:
     void append(const QString& line);
-    void finish(bool ok);
+    void finish(bool ok, const QVariant& result = {});
 
 private:
+    struct Promise;
+
     QStringList m_output;
+    std::unique_ptr<Promise> m_promise;
     bool m_running = true;
     bool m_succeeded = false;
 };
@@ -104,10 +114,13 @@ public:
     // Futures fail with std::runtime_error when the backend cannot be used at all
     [[nodiscard]] virtual QFuture<QList<Package>> installed() const = 0;
     [[nodiscard]] virtual QFuture<UpdateCheck> updates(bool refresh) const = 0;
+    // Installed packages satisfying name, or what a "local:<dir>" PKGBUILD would build
+    [[nodiscard]] virtual QFuture<QList<Package>> lookup(const QString& name) const = 0;
 
     [[nodiscard]] virtual std::unique_ptr<Transaction> upgrade() const = 0;
     [[nodiscard]] virtual std::unique_ptr<Transaction> install(const QStringList& names) const = 0;
     [[nodiscard]] virtual std::unique_ptr<Transaction> remove(const QStringList& names) const = 0;
+    [[nodiscard]] virtual std::unique_ptr<Transaction> mark(const QStringList& names, InstallReason reason) const = 0;
 
 private:
     const Mode m_mode;

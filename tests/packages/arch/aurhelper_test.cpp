@@ -150,6 +150,13 @@ private slots:
             QVERIFY2(!isPackageName(name), qPrintable(name));
     }
 
+    void localPackageNeedsAbsoluteDir() {
+        QVERIFY(isLocalPackage(u"local:/tmp/x"_s));
+        QVERIFY(!isLocalPackage(u"local:rel/x"_s));
+        QVERIFY(!isLocalPackage(u"local:"_s));
+        QVERIFY(!isLocalPackage(u"foo"_s));
+    }
+
     void environmentForcesPkexecAndLocale() {
         const auto env = transactionEnvironment(Mode::Unattended);
         QCOMPARE(env.value(u"PACMAN_AUTH"_s), u"pkexec"_s);

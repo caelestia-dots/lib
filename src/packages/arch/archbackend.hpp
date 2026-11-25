@@ -19,10 +19,12 @@ public:
     [[nodiscard]] Capabilities capabilities() const override;
     [[nodiscard]] QFuture<QList<Package>> installed() const override;
     [[nodiscard]] QFuture<UpdateCheck> updates(bool refresh) const override;
+    [[nodiscard]] QFuture<QList<Package>> lookup(const QString& name) const override;
 
     [[nodiscard]] std::unique_ptr<Transaction> upgrade() const override;
     [[nodiscard]] std::unique_ptr<Transaction> install(const QStringList& names) const override;
     [[nodiscard]] std::unique_ptr<Transaction> remove(const QStringList& names) const override;
+    [[nodiscard]] std::unique_ptr<Transaction> mark(const QStringList& names, InstallReason reason) const override;
 
 private:
     ArchBackend(Mode mode, QString configPath, std::optional<AurHelper> helper, QObject* parent);
@@ -31,7 +33,8 @@ private:
     const std::optional<AurHelper> m_helper;
 
     [[nodiscard]] std::unique_ptr<Transaction> run(const QStringList& operation) const;
-    [[nodiscard]] std::unique_ptr<Transaction> runOnPackages(const QString& operation, const QStringList& names) const;
+    [[nodiscard]] std::unique_ptr<Transaction> runOnPackages(
+        const QStringList& operation, const QStringList& names) const;
 };
 
 } // namespace caelestia::packages

@@ -110,6 +110,10 @@ bool isPackageName(const QString& name) {
     return k_name.match(name).hasMatch();
 }
 
+bool isLocalPackage(const QString& name) {
+    return name.startsWith(k_localPrefix) && QDir::isAbsolutePath(name.mid(k_localPrefix.size()));
+}
+
 QProcessEnvironment transactionEnvironment(Mode mode) {
     auto env = QProcessEnvironment::systemEnvironment();
     env.insert(u"LC_ALL"_s, u"C"_s);

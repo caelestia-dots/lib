@@ -1,4 +1,4 @@
-foreach(name IN ITEMS backends transaction)
+foreach(name IN ITEMS backends sequence transaction)
     create_test(packages ${name} utils)
     target_include_directories(test-packages-${name} PRIVATE "${PROJECT_SOURCE_DIR}/src/packages")
 endforeach()

@@ -8,6 +8,7 @@ add_library(caelestia-packages OBJECT
     ${PROJECT_SOURCE_DIR}/include/caelestia/packages/packages.hpp
     packages.cpp
     processtransaction.cpp
+    sequencetransaction.cpp
     transaction.cpp
 )
 target_link_libraries(caelestia-packages
@@ -22,6 +23,7 @@ if(WITH_ALPM)
         arch/archbackend.cpp
         arch/aurhelper.cpp
         arch/pacmanconf.cpp
+        arch/srcinfo.cpp
     )
     target_compile_definitions(caelestia-packages PRIVATE CAELESTIA_WITH_ALPM)
     target_link_libraries(caelestia-packages

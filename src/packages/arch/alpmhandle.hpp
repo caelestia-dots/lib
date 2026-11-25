@@ -24,11 +24,13 @@ public:
     [[nodiscard]] std::optional<QString> refresh(); // Error message on failure
     [[nodiscard]] QList<Package> installed() const;
     [[nodiscard]] QList<Update> updates() const;
+    [[nodiscard]] std::optional<Package> satisfier(const QString& name) const;
 
 private:
     explicit AlpmHandle(alpm_handle_t* handle);
 
     [[nodiscard]] QString error() const;
+    [[nodiscard]] Package toPackage(alpm_pkg_t* local) const;
     [[nodiscard]] alpm_db_t* syncDbFor(alpm_pkg_t* local) const;
 
     alpm_handle_t* const m_handle;

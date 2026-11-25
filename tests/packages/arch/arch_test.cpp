@@ -32,6 +32,18 @@ fi
 echo "$1" >> "$FAKE_LOG"
 )";
 
+constexpr auto k_fakeMakepkg = R"sh(#!/bin/sh
+[ -f PKGBUILD ] || { echo "no PKGBUILD" >&2; exit 1; }
+if [ "$1" = "-fsi" ]; then
+    touch "built$(echo "$*" | tr ' ' '-')" built.pkg.tar.zst
+    printf '%s' "$PACMAN_AUTH" > auth
+    exit 0
+fi
+echo called >> srcinfo.calls
+printf 'pkgbase = loc\n\tpkgver = 3.0\n\tpkgrel = 2\npkgname = loc\npkgname = foo\n'
+printf '\tdepends = bar>=1.0\n\tdepends = baz\n'
+)sh";
+
 QByteArray desc(const QString& name, const QString& version) {
     return u"%NAME%\n%1\n\n%VERSION%\n%2\n\n%ARCH%\nx86_64\n\n"_s.arg(name, version).toUtf8();
 }
@@ -82,6 +94,8 @@ private slots:
         const auto bin = m_root.filePath(u"bin"_s);
         writeFile(bin + u"/paru"_s, k_fakeParu);
         QVERIFY(::chmod((bin + u"/paru"_s).toUtf8().constData(), 0755) == 0);
+        writeFile(bin + u"/makepkg"_s, k_fakeMakepkg);
+        QVERIFY(::chmod((bin + u"/makepkg"_s).toUtf8().constData(), 0755) == 0);
         qputenv("PATH", (bin + u':' + qEnvironmentVariable("PATH")).toUtf8());
 
         writeFile(systemDb() + u"/local/ALPM_DB_VERSION"_s, "9\n");
@@ -241,6 +255,46 @@ Server = file://%1/repo
         QCOMPARE(packages[2], (Package{ .name = u"foo"_s, .version = u"1.0-1"_s, .source = u"test"_s }));
     }
 
+    void lookupFindsInstalled() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        auto future = backend->lookup(u"foo"_s);
+        future.waitForFinished();
+        const QList<Package> expected{ { .name = u"foo"_s, .version = u"1.0-1"_s, .source = u"test"_s } };
+        QVERIFY(future.result() == expected);
+    }
+
+    void lookupMissingIsEmpty() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        auto future = backend->lookup(u"nope"_s);
+        future.waitForFinished();
+        QVERIFY(future.result().isEmpty());
+    }
+
+    void lookupLocalReadsSrcinfo() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto dir = m_root.filePath(u"pkg"_s);
+        writeFile(dir + u"/PKGBUILD"_s, "");
+        auto future = backend->lookup(u"local:"_s + dir);
+        future.waitForFinished();
+        const QList<Package> expected{
+            { .name = u"loc"_s, .version = u"3.0-2"_s, .source = u"local"_s },
+            { .name = u"foo"_s, .version = u"3.0-2"_s, .source = u"local"_s },
+        };
+        QVERIFY(future.result() == expected);
+    }
+
+    void lookupLocalUnreadableFails() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto dir = m_root.filePath(u"empty"_s);
+        QVERIFY(QDir().mkpath(dir));
+        auto future = backend->lookup(u"local:"_s + dir);
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, future.waitForFinished());
+    }
+
     void rejectsInvalidNames() {
         const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
@@ -270,7 +324,138 @@ Server = file://%1/repo
         QSignalSpy finished(transaction.get(), &Transaction::finished);
         QVERIFY(finished.wait());
         QVERIFY(transaction->succeeded());
-        QVERIFY(transaction->output().join(u' ').endsWith(u"--skipreview -S -- foo"_s));
+        QVERIFY(transaction->output().join(u' ').contains(u"--skipreview -S --needed -- foo"_s));
+    }
+
+    void installSequencesRepoThenLocal() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto dir = m_root.filePath(u"seq"_s);
+        writeFile(dir + u"/PKGBUILD"_s, "");
+        const auto local = u"local:"_s + dir;
+        const auto transaction = backend->install({ u"foo"_s, local });
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        auto future = transaction->result();
+        QVERIFY(finished.wait());
+        QVERIFY(transaction->succeeded());
+
+        const auto output = transaction->output().join(u'\n');
+        QVERIFY(output.contains(u"-S --needed -- foo"_s));
+        QVERIFY(output.contains(u"-S --needed --asdeps -- bar baz"_s));
+        QVERIFY(output.indexOf(u"-- foo"_s) < output.indexOf(u"--asdeps"_s));
+        QVERIFY(QFileInfo::exists(dir + u"/built-fsi---noconfirm"_s));
+        QVERIFY(!QFileInfo::exists(dir + u"/built.pkg.tar.zst"_s));
+        QCOMPARE(readFile(dir + u"/srcinfo.calls"_s), u"called\n"_s);
+        QCOMPARE(readFile(dir + u"/auth"_s), u"pkexec"_s);
+
+        future.waitForFinished();
+        const auto result = future.result().value<QHash<QString, QList<Package>>>();
+        const QList<Package> foo{ { .name = u"foo"_s, .version = u"1.0-1"_s, .source = u"test"_s } };
+        QCOMPARE(result.size(), 2);
+        QVERIFY(result[u"foo"_s] == foo);
+        QVERIFY(result[local] == foo);
+    }
+
+    void installLocalTerminalOmitsNoconfirm() {
+        const auto* const backend = ArchBackend::create(Mode::Terminal, this, confPath());
+        QVERIFY(backend);
+        const auto dir = m_root.filePath(u"term"_s);
+        writeFile(dir + u"/PKGBUILD"_s, "");
+        const auto transaction = backend->install({ u"local:"_s + dir });
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        QVERIFY(finished.wait());
+        QVERIFY(transaction->succeeded());
+        QVERIFY(QFileInfo::exists(dir + u"/built-fsi"_s));
+        QVERIFY(!QFileInfo::exists(dir + u"/built-fsi---noconfirm"_s));
+        QCOMPARE(readFile(dir + u"/auth"_s), u"sudo"_s);
+    }
+
+    void installDeduplicatesNames() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto dir = m_root.filePath(u"dup"_s);
+        writeFile(dir + u"/PKGBUILD"_s, "");
+        const auto local = u"local:"_s + dir;
+        const auto transaction = backend->install({ u"foo"_s, local, u"foo"_s, local });
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        auto future = transaction->result();
+        QVERIFY(finished.wait());
+        QVERIFY(transaction->succeeded());
+
+        const auto output = transaction->output().join(u'\n');
+        QCOMPARE(output.count(u"-S --needed -- foo"_s), 1);
+        QCOMPARE(output.count(u"--asdeps"_s), 1);
+        future.waitForFinished();
+        const auto result = future.result().value<QHash<QString, QList<Package>>>();
+        QCOMPARE(result.size(), 2);
+    }
+
+    void installLocalWithBadPkgbuildFails() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto dir = m_root.filePath(u"nobuild"_s);
+        QVERIFY(QDir().mkpath(dir));
+        const auto transaction = backend->install({ u"local:"_s + dir });
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        QVERIFY(finished.wait());
+        QVERIFY(!transaction->succeeded());
+        QVERIFY(transaction->output().join(u' ').contains(u"no PKGBUILD"_s));
+    }
+
+    void installRejectsRelativeLocal() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto transaction = backend->install({ u"local:pkg"_s });
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        QVERIFY(finished.wait());
+        QVERIFY(!transaction->succeeded());
+        QVERIFY(transaction->output().join(u' ').contains(u"Invalid package name"_s));
+    }
+
+    void installResultIsKeyedByRequest() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto transaction = backend->install({ u"foo"_s, u"nope"_s });
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        auto future = transaction->result();
+        QVERIFY(finished.wait());
+        future.waitForFinished();
+        const auto result = future.result().value<QHash<QString, QList<Package>>>();
+        QCOMPARE(result.size(), 2);
+        QVERIFY(result.contains(u"foo"_s));
+        QVERIFY(result[u"nope"_s].isEmpty());
+    }
+
+    void markRunsDatabaseOp() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto transaction = backend->mark({ u"foo"_s }, InstallReason::Dependency);
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        QVERIFY(finished.wait());
+        QVERIFY(transaction->succeeded());
+        QVERIFY(transaction->output().join(u' ').contains(u"-D --asdeps -- foo"_s));
+    }
+
+    void markExplicitRunsDatabaseOp() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        const auto transaction = backend->mark({ u"foo"_s }, InstallReason::Explicit);
+        QSignalSpy finished(transaction.get(), &Transaction::finished);
+        QVERIFY(finished.wait());
+        QVERIFY(transaction->succeeded());
+        QVERIFY(transaction->output().join(u' ').contains(u"-D --asexplicit -- foo"_s));
+    }
+
+    void markRejectsEmptyAndInvalidNames() {
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
+        QVERIFY(backend);
+        for (const auto& names : { QStringList{}, QStringList{ u"-x"_s } }) {
+            const auto transaction = backend->mark(names, InstallReason::Dependency);
+            QSignalSpy finished(transaction.get(), &Transaction::finished);
+            QVERIFY(finished.wait());
+            QVERIFY(!transaction->succeeded());
+            QVERIFY(!transaction->output().contains(u"--asdeps"_s));
+        }
     }
 };
 
