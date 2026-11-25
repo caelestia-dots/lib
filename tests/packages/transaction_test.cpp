@@ -48,7 +48,7 @@ private slots:
     }
 
     void streamsMergedOutputAndSucceeds() {
-        const ProcessTransaction transaction(m_program, {}, env(u"0"_s));
+        const ProcessTransaction transaction(m_program, {}, env(u"0"_s), false);
         const QSignalSpy lines(&transaction, &Transaction::outputLine);
         QSignalSpy finished(&transaction, &Transaction::finished);
 
@@ -62,7 +62,7 @@ private slots:
     }
 
     void reportsNonZeroExit() {
-        const ProcessTransaction transaction(m_program, {}, env(u"3"_s));
+        const ProcessTransaction transaction(m_program, {}, env(u"3"_s), false);
         QSignalSpy finished(&transaction, &Transaction::finished);
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
@@ -70,7 +70,7 @@ private slots:
     }
 
     void reportsMissingProgram() {
-        const ProcessTransaction transaction(m_root.filePath(u"missing"_s), {}, env(u"0"_s));
+        const ProcessTransaction transaction(m_root.filePath(u"missing"_s), {}, env(u"0"_s), false);
         QSignalSpy finished(&transaction, &Transaction::finished);
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
@@ -78,7 +78,7 @@ private slots:
     }
 
     void cancelTerminatesProcess() {
-        ProcessTransaction transaction(u"sleep"_s, { u"30"_s }, env(u"0"_s));
+        ProcessTransaction transaction(u"sleep"_s, { u"30"_s }, env(u"0"_s), false);
         QSignalSpy finished(&transaction, &Transaction::finished);
         transaction.cancel();
         QVERIFY(finished.wait());
@@ -88,7 +88,7 @@ private slots:
     void destroyingDetachesRunningProcess() {
         const auto marker = m_root.filePath(u"detached"_s);
         auto transaction = std::make_unique<ProcessTransaction>(
-            u"sh"_s, QStringList{ u"-c"_s, u"sleep 0.2; touch "_s + marker }, env(u"0"_s));
+            u"sh"_s, QStringList{ u"-c"_s, u"sleep 0.2; touch "_s + marker }, env(u"0"_s), false);
         QVERIFY(transaction->running());
         transaction.reset();
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(marker), 5000);

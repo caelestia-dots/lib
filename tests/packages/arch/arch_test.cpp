@@ -109,12 +109,27 @@ Server = file://%1/repo
     }
 
     void createRequiresConfig() {
-        QVERIFY(!ArchBackend::create(this, m_root.filePath(u"missing.conf"_s)));
-        QVERIFY(ArchBackend::create(this, confPath()));
+        QVERIFY(!ArchBackend::create(Mode::Unattended, this, m_root.filePath(u"missing.conf"_s)));
+        QVERIFY(ArchBackend::create(Mode::Unattended, this, confPath()));
+    }
+
+    void storesMode() {
+        const auto* const b = ArchBackend::create(Mode::Terminal, this, confPath());
+        QVERIFY(b);
+        QCOMPARE(b->mode(), Mode::Terminal);
+        QVERIFY(b->capabilities().testFlag(Capability::LocalPackages));
+        QVERIFY(b->capabilities().testFlag(Capability::InstallReason));
+    }
+
+    void packageTravelsThroughVariant() {
+        const QList<Package> list{ { .name = u"a"_s, .version = u"1"_s, .source = u"local"_s } };
+        const QHash<QString, QList<Package>> hash{ { u"k"_s, list } };
+        const auto roundTrip = QVariant::fromValue(hash).value<QHash<QString, QList<Package>>>();
+        QVERIFY(roundTrip == hash);
     }
 
     void capabilitiesReflectHelper() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         QCOMPARE(backend->name(), u"Arch"_s);
         const auto caps = backend->capabilities();
@@ -127,7 +142,7 @@ Server = file://%1/repo
     }
 
     void coldCacheSeedsFromSystemSyncDb() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         auto future = backend->updates(false);
         future.waitForFinished();
@@ -144,7 +159,7 @@ Server = file://%1/repo
     }
 
     void refreshDownloadsSyncDb() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         const auto staleLock = m_root.filePath(u"cache/caelestia/packages/alpm/db.lck"_s);
         writeFile(staleLock, "12345\n");
@@ -160,7 +175,7 @@ Server = file://%1/repo
     }
 
     void updatesMergeRepoAndAur() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         QCOMPARE(readFile(m_root.filePath(u"paru.log"_s)).count(u"-Qua"_s), 1);
         auto future = backend->updates(false);
@@ -176,7 +191,7 @@ Server = file://%1/repo
     }
 
     void failedAurQueryWarnsAndKeepsCache() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         qputenv("FAKE_AUR_FAIL", "1");
         auto future = backend->updates(true);
@@ -193,7 +208,7 @@ Server = file://%1/repo
     void failedRefreshWarnsAndKeepsDbs() {
         const auto badConf = m_root.filePath(u"bad.conf"_s);
         writeFile(badConf, readFile(confPath()).replace(u"/repo"_s, u"/missing"_s).toUtf8());
-        const auto* const backend = ArchBackend::create(this, badConf);
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, badConf);
         QVERIFY(backend);
         auto future = backend->updates(true);
         future.waitForFinished();
@@ -207,14 +222,14 @@ Server = file://%1/repo
     void unusableConfigFailsFuture() {
         const auto brokenConf = m_root.filePath(u"broken.conf"_s);
         writeFile(brokenConf, "[options]\nDBPath = /nonexistent/path\n");
-        const auto* const backend = ArchBackend::create(this, brokenConf);
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, brokenConf);
         QVERIFY(backend);
         auto future = backend->installed();
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, future.waitForFinished());
     }
 
     void installedListsSources() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         auto future = backend->installed();
         future.waitForFinished();
@@ -227,7 +242,7 @@ Server = file://%1/repo
     }
 
     void rejectsInvalidNames() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         const std::function<std::unique_ptr<Transaction>()> starters[] = {
             [&] {
@@ -249,7 +264,7 @@ Server = file://%1/repo
     }
 
     void installRunsHelper() {
-        const auto* const backend = ArchBackend::create(this, confPath());
+        const auto* const backend = ArchBackend::create(Mode::Unattended, this, confPath());
         QVERIFY(backend);
         const auto transaction = backend->install({ u"foo"_s });
         QSignalSpy finished(transaction.get(), &Transaction::finished);

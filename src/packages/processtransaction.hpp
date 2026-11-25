@@ -14,7 +14,8 @@ class ProcessTransaction final : public Transaction {
     Q_OBJECT
 
 public:
-    ProcessTransaction(const QString& program, const QStringList& arguments, const QProcessEnvironment& environment);
+    ProcessTransaction(const QString& program, const QStringList& arguments, const QProcessEnvironment& environment,
+        bool inheritStdio, const QString& workingDirectory = {});
     ~ProcessTransaction() override;
 
     void cancel() override;

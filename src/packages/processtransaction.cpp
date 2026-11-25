@@ -10,13 +10,20 @@ Q_LOGGING_CATEGORY(lcTransaction, "caelestia.packages.transaction", QtInfoMsg)
 
 } // namespace
 
-ProcessTransaction::ProcessTransaction(
-    const QString& program, const QStringList& arguments, const QProcessEnvironment& environment)
+ProcessTransaction::ProcessTransaction(const QString& program, const QStringList& arguments,
+    const QProcessEnvironment& environment, bool inheritStdio, const QString& workingDirectory)
     : m_process(new QProcess()) {
     auto* const process = m_process.get();
     process->setProcessEnvironment(environment);
-    process->setProcessChannelMode(QProcess::MergedChannels);
-    process->setStandardInputFile(QProcess::nullDevice());
+    if (!workingDirectory.isEmpty())
+        process->setWorkingDirectory(workingDirectory);
+    if (inheritStdio) {
+        process->setProcessChannelMode(QProcess::ForwardedChannels);
+        process->setInputChannelMode(QProcess::ForwardedInputChannel);
+    } else {
+        process->setProcessChannelMode(QProcess::MergedChannels);
+        process->setStandardInputFile(QProcess::nullDevice());
+    }
 
     connect(process, &QProcess::finished, process, &QObject::deleteLater);
     connect(process, &QProcess::errorOccurred, process, [process](QProcess::ProcessError) {

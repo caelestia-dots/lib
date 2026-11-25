@@ -29,33 +29,34 @@ std::unique_ptr<AlpmHandle> openHandle(const QString& configPath) {
     return handle;
 }
 
-std::unique_ptr<Transaction> run(const Command& command) {
-    return std::make_unique<ProcessTransaction>(command.program, command.arguments, transactionEnvironment());
+} // namespace
+
+std::unique_ptr<Transaction> ArchBackend::run(const QStringList& operation) const {
+    const auto cmd = command(mode(), m_helper, operation);
+    return std::make_unique<ProcessTransaction>(
+        cmd.program, cmd.arguments, transactionEnvironment(mode()), mode() != Mode::Unattended);
 }
 
-std::unique_ptr<Transaction> runOnPackages(
-    std::optional<AurHelper> helper, const QString& operation, const QStringList& names) {
+std::unique_ptr<Transaction> ArchBackend::runOnPackages(const QString& operation, const QStringList& names) const {
     if (names.isEmpty())
         return Transaction::failed(u"No packages given"_s);
     for (const auto& name : names) {
         if (!isPackageName(name))
             return Transaction::failed(u"Invalid package name: "_s + name);
     }
-    return run(command(helper, QStringList{ operation, u"--"_s } + names));
+    return run(QStringList{ operation, u"--"_s } + names);
 }
 
-} // namespace
-
-ArchBackend::ArchBackend(QString configPath, std::optional<AurHelper> helper, QObject* parent)
-    : Backend(parent)
+ArchBackend::ArchBackend(Mode mode, QString configPath, std::optional<AurHelper> helper, QObject* parent)
+    : Backend(mode, parent)
     , m_configPath(std::move(configPath))
     , m_helper(helper) {}
 
-ArchBackend* ArchBackend::create(QObject* parent, const QString& configPath) {
+ArchBackend* ArchBackend::create(Mode mode, QObject* parent, const QString& configPath) {
     const auto config = configPath.isEmpty() ? k_defaultConfig.toString() : configPath;
     if (!QFileInfo::exists(config) || QStandardPaths::findExecutable(u"pacman-conf"_s).isEmpty())
         return nullptr;
-    return new ArchBackend(config, findAurHelper(), parent);
+    return new ArchBackend(mode, config, findAurHelper(), parent);
 }
 
 QString ArchBackend::name() const {
@@ -64,7 +65,8 @@ QString ArchBackend::name() const {
 
 Capabilities ArchBackend::capabilities() const {
     Capabilities flags = Capability::ListInstalled | Capability::ListUpdates | Capability::Upgrade |
-                         Capability::Install | Capability::Remove;
+                         Capability::Install | Capability::Remove | Capability::LocalPackages |
+                         Capability::InstallReason;
     if (m_helper)
         flags |= Capability::ManageForeign;
     return flags;
@@ -78,10 +80,10 @@ QFuture<QList<Package>> ArchBackend::installed() const {
 
 QFuture<UpdateCheck> ArchBackend::updates(bool refresh) const {
     return QtFuture::makeReadyVoidFuture().then(
-        QtFuture::Launch::Async, [config = m_configPath, helper = m_helper, refresh] {
+        QtFuture::Launch::Async, [config = m_configPath, helper = m_helper, mode = mode(), refresh] {
             std::optional<AurUpdateQuery> aur;
             if (refresh && helper)
-                aur.emplace(*helper);
+                aur.emplace(*helper, mode);
 
             UpdateCheck check;
             const auto handle = openHandle(config);
@@ -104,15 +106,15 @@ QFuture<UpdateCheck> ArchBackend::updates(bool refresh) const {
 }
 
 std::unique_ptr<Transaction> ArchBackend::upgrade() const {
-    return run(command(m_helper, { u"-Syu"_s }));
+    return run({ u"-Syu"_s });
 }
 
 std::unique_ptr<Transaction> ArchBackend::install(const QStringList& names) const {
-    return runOnPackages(m_helper, u"-S"_s, names);
+    return runOnPackages(u"-S"_s, names);
 }
 
 std::unique_ptr<Transaction> ArchBackend::remove(const QStringList& names) const {
-    return runOnPackages(m_helper, u"-Rns"_s, names);
+    return runOnPackages(u"-Rns"_s, names);
 }
 
 } // namespace caelestia::packages

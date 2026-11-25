@@ -3,6 +3,7 @@
 #include <qfuture.h>
 #include <qlist.h>
 #include <qobject.h>
+#include <qobjectdefs.h>
 #include <qstring.h>
 #include <qstringlist.h>
 #include <qtypes.h>
@@ -10,6 +11,17 @@
 #include <memory>
 
 namespace caelestia::packages {
+
+enum class Mode : quint8 {
+    Unattended,
+    Terminal,
+    TerminalNoConfirm,
+};
+
+enum class InstallReason : quint8 {
+    Explicit,
+    Dependency,
+};
 
 enum class Capability : quint8 {
     None = 0x0,
@@ -19,13 +31,18 @@ enum class Capability : quint8 {
     Install = 0x8,
     Remove = 0x10,
     ManageForeign = 0x20, // Packages outside the sync repos
+    LocalPackages = 0x40,
+    InstallReason = 0x80,
 };
 Q_DECLARE_FLAGS(Capabilities, Capability)
 
 struct Package {
+    Q_GADGET
+
+public:
     QString name;
     QString version;
-    QString source; // Sync db name, "aur", or empty when foreign
+    QString source; // Sync db name, "aur", "local", or empty when foreign
 
     bool operator==(const Package&) const = default;
 };
@@ -76,7 +93,11 @@ class Backend : public QObject {
     Q_OBJECT
 
 public:
-    using QObject::QObject;
+    explicit Backend(Mode mode, QObject* parent = nullptr)
+        : QObject(parent)
+        , m_mode(mode) {}
+
+    [[nodiscard]] Mode mode() const { return m_mode; }
 
     [[nodiscard]] virtual QString name() const = 0;
     [[nodiscard]] virtual Capabilities capabilities() const = 0;
@@ -87,9 +108,12 @@ public:
     [[nodiscard]] virtual std::unique_ptr<Transaction> upgrade() const = 0;
     [[nodiscard]] virtual std::unique_ptr<Transaction> install(const QStringList& names) const = 0;
     [[nodiscard]] virtual std::unique_ptr<Transaction> remove(const QStringList& names) const = 0;
+
+private:
+    const Mode m_mode;
 };
 
-[[nodiscard]] QList<Backend*> backends(QObject* parent = nullptr);
+[[nodiscard]] QList<Backend*> backends(Mode mode, QObject* parent = nullptr);
 
 } // namespace caelestia::packages
 

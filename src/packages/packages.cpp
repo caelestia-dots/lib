@@ -6,11 +6,11 @@
 
 namespace caelestia::packages {
 
-QList<Backend*> backends(QObject* parent) {
+QList<Backend*> backends(Mode mode, QObject* parent) {
     QList<Backend*> list;
 
 #ifdef CAELESTIA_WITH_ALPM
-    if (auto* const arch = ArchBackend::create(parent))
+    if (auto* const arch = ArchBackend::create(mode, parent))
         list << arch;
 #endif
 

@@ -35,7 +35,7 @@ struct AurQueryResult {
 class AurUpdateQuery {
 public:
     Q_DISABLE_COPY_MOVE(AurUpdateQuery)
-    explicit AurUpdateQuery(AurHelper helper);
+    AurUpdateQuery(AurHelper helper, Mode mode);
     ~AurUpdateQuery() = default;
 
     [[nodiscard]] AurQueryResult finish();
@@ -46,8 +46,8 @@ private:
 
 [[nodiscard]] std::optional<AurHelper> findAurHelper();
 [[nodiscard]] bool isPackageName(const QString& name);
-[[nodiscard]] QProcessEnvironment transactionEnvironment();
-[[nodiscard]] Command command(std::optional<AurHelper> helper, const QStringList& operation);
+[[nodiscard]] QProcessEnvironment transactionEnvironment(Mode mode);
+[[nodiscard]] Command command(Mode mode, std::optional<AurHelper> helper, const QStringList& operation);
 [[nodiscard]] QList<Update> parseAurUpdates(const QString& output);
 
 [[nodiscard]] QList<Update> cachedAurUpdates();

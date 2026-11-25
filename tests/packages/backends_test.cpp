@@ -13,7 +13,7 @@ class TestBackends : public QObject {
 private slots:
 
     void listsUsableBackends() {
-        const auto list = backends(this);
+        const auto list = backends(Mode::Unattended, this);
 #ifdef CAELESTIA_WITH_ALPM
         const bool arch =
             QFileInfo::exists(u"/etc/pacman.conf"_s) && !QStandardPaths::findExecutable(u"pacman-conf"_s).isEmpty();

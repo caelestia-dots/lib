@@ -21,8 +21,6 @@ namespace {
 
 Q_LOGGING_CATEGORY(lcAurHelper, "caelestia.packages.aur", QtInfoMsg)
 
-constexpr QStringView k_pkexec = u"/usr/bin/pkexec";
-constexpr QStringView k_pacman = u"/usr/bin/pacman";
 constexpr int k_queryTimeoutMs = 120000;
 
 QString cachePath() {
@@ -39,8 +37,26 @@ QString programName(AurHelper helper) {
     Q_UNREACHABLE_RETURN({});
 }
 
-QStringList headlessFlags(AurHelper helper) {
-    QStringList flags{ u"--sudo"_s, k_pkexec.toString(), u"--noconfirm"_s, u"--color"_s, u"never"_s };
+QString privilegeProgram(Mode mode) {
+    return mode == Mode::Unattended ? u"pkexec"_s : u"sudo"_s;
+}
+
+QStringList noColour(QStringList flags = {}) {
+    return flags << u"--color"_s << u"never"_s;
+}
+
+QStringList commonFlags(Mode mode) {
+    auto flags = noColour();
+    if (mode != Mode::Terminal)
+        flags << u"--noconfirm"_s;
+    return flags;
+}
+
+QStringList helperFlags(AurHelper helper, Mode mode) {
+    auto flags = commonFlags(mode) << u"--sudo"_s << privilegeProgram(mode);
+    if (mode == Mode::Terminal)
+        return flags;
+
     switch (helper) {
     case AurHelper::Paru:
         flags << u"--skipreview"_s;
@@ -55,10 +71,10 @@ QStringList headlessFlags(AurHelper helper) {
 
 } // namespace
 
-AurUpdateQuery::AurUpdateQuery(AurHelper helper) {
-    m_process.setProcessEnvironment(transactionEnvironment());
+AurUpdateQuery::AurUpdateQuery(AurHelper helper, Mode mode) {
+    m_process.setProcessEnvironment(transactionEnvironment(mode));
     m_process.setStandardInputFile(QProcess::nullDevice());
-    m_process.start(programName(helper), { u"-Qua"_s, u"--color"_s, u"never"_s });
+    m_process.start(programName(helper), noColour({ u"-Qua"_s }));
 }
 
 AurQueryResult AurUpdateQuery::finish() {
@@ -94,19 +110,20 @@ bool isPackageName(const QString& name) {
     return k_name.match(name).hasMatch();
 }
 
-QProcessEnvironment transactionEnvironment() {
+QProcessEnvironment transactionEnvironment(Mode mode) {
     auto env = QProcessEnvironment::systemEnvironment();
     env.insert(u"LC_ALL"_s, u"C"_s);
-    env.insert(u"PACMAN_AUTH"_s, k_pkexec.toString());
+    env.insert(u"PACMAN_AUTH"_s, privilegeProgram(mode));
     return env;
 }
 
-Command command(std::optional<AurHelper> helper, const QStringList& operation) {
+Command command(Mode mode, std::optional<AurHelper> helper, const QStringList& operation) {
     if (helper)
-        return { .program = programName(*helper), .arguments = headlessFlags(*helper) + operation };
+        return { .program = programName(*helper), .arguments = helperFlags(*helper, mode) + operation };
+
     return {
-        .program = k_pkexec.toString(),
-        .arguments = QStringList{ k_pacman.toString(), u"--noconfirm"_s, u"--color"_s, u"never"_s } + operation,
+        .program = privilegeProgram(mode),
+        .arguments = QStringList{ u"/usr/bin/pacman"_s } + commonFlags(mode) + operation,
     };
 }
 
