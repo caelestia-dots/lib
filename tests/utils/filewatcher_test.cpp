@@ -26,7 +26,7 @@ private slots:
     void emitsOnModification() {
         const auto path = nextPath();
         writeFile(path, "a");
-        FileWatcher watcher(path);
+        const FileWatcher watcher(path);
         const QSignalSpy spy(&watcher, &FileWatcher::changed);
 
         writeFile(path, "b");
@@ -35,7 +35,7 @@ private slots:
 
     void emitsOnCreation() {
         const auto path = nextPath();
-        FileWatcher watcher(path);
+        const FileWatcher watcher(path);
         const QSignalSpy spy(&watcher, &FileWatcher::changed);
 
         writeFile(path, "a");
@@ -45,7 +45,7 @@ private slots:
     void emitsOnDeletion() {
         const auto path = nextPath();
         writeFile(path, "a");
-        FileWatcher watcher(path);
+        const FileWatcher watcher(path);
         const QSignalSpy spy(&watcher, &FileWatcher::changed);
 
         QVERIFY(QFile::remove(path));
@@ -55,7 +55,7 @@ private slots:
     void keepsWatchingAcrossAtomicReplace() {
         const auto path = nextPath();
         writeFile(path, "a");
-        FileWatcher watcher(path);
+        const FileWatcher watcher(path);
         QSignalSpy spy(&watcher, &FileWatcher::changed);
 
         for (const auto* data : { "b", "c" }) {
@@ -71,7 +71,7 @@ private slots:
     void ignoresSiblingFiles() {
         const auto path = nextPath();
         writeFile(path, "a");
-        FileWatcher watcher(path);
+        const FileWatcher watcher(path);
         const QSignalSpy spy(&watcher, &FileWatcher::changed);
 
         writeFile(QFileInfo(path).absolutePath() + u"/other.lock"_s, "x");
