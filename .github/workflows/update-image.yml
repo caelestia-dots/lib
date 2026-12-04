@@ -34,7 +34,7 @@ jobs:
           FROM archlinux:latest
           RUN pacman -Syu --needed --noconfirm \
               base-devel cmake ninja clang clazy pkgconf git \
-              qt6-base qt6-declarative qt6-wayland ffmpeg wayland wayland-protocols && \
+              qt6-base qt6-declarative qt6-wayland ffmpeg wayland wayland-protocols tomlplusplus && \
               pacman -Scc --noconfirm
           EOF
 
