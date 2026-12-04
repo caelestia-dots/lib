@@ -9,6 +9,11 @@
 #include <qsavefile.h>
 #include <qstandardpaths.h>
 
+#include <optional>
+#include <utility>
+
+#include "caelestia/utils/filewatcher.hpp"
+
 namespace caelestia::config {
 
 using Qt::StringLiterals::operator""_s;
@@ -24,6 +29,27 @@ QJsonObject setNested(QJsonObject object, const QList<QStringView>& keys, qsizet
     else
         object[key] = setNested(object[key].toObject(), keys, index + 1, value);
     return object;
+}
+
+std::optional<QJsonObject> readRoot() {
+    QFile file(Config::configPath());
+    if (!file.open(QIODevice::ReadOnly)) {
+        qCDebug(logConfig) << "Unable to open" << file.fileName() << file.errorString();
+        return std::nullopt;
+    }
+
+    QJsonParseError error{};
+    const auto doc = QJsonDocument::fromJson(file.readAll(), &error);
+    if (error.error != QJsonParseError::NoError) {
+        qCWarning(logConfig) << "Failed to parse" << file.fileName() << error.errorString();
+        return std::nullopt;
+    }
+    if (!doc.isObject()) {
+        qCWarning(logConfig) << "Root of" << file.fileName() << "is not an object";
+        return std::nullopt;
+    }
+
+    return doc.object();
 }
 
 } // namespace
@@ -48,6 +74,8 @@ Config::Config()
     reload();
 }
 
+Config::~Config() = default;
+
 const ConfigApps& Config::apps() const {
     return m_apps;
 }
@@ -61,11 +89,12 @@ const ConfigTheme& Config::theme() const {
 }
 
 QJsonObject Config::root() const {
+    const QReadLocker locker(&m_lock);
     return m_root;
 }
 
 QJsonValue Config::value(QStringView path, const QJsonValue& fallback) const {
-    QJsonValue current = m_root;
+    QJsonValue current = root();
     const auto keys = path.split(u'.');
     for (const auto key : keys) {
         if (!current.isObject())
@@ -76,26 +105,30 @@ QJsonValue Config::value(QStringView path, const QJsonValue& fallback) const {
 }
 
 void Config::reload() {
-    m_root = {};
+    auto root = readRoot().value_or({});
 
-    QFile file(configPath());
-    if (!file.open(QIODevice::ReadOnly)) {
-        qCDebug(logConfig) << "Unable to open" << file.fileName() << file.errorString();
-        return;
-    }
+    const QWriteLocker locker(&m_lock);
+    m_root = std::move(root);
+}
 
-    QJsonParseError error{};
-    const auto doc = QJsonDocument::fromJson(file.readAll(), &error);
-    if (error.error != QJsonParseError::NoError) {
-        qCWarning(logConfig) << "Failed to parse" << file.fileName() << error.errorString();
+void Config::watch() {
+    if (m_watcher)
         return;
-    }
-    if (!doc.isObject()) {
-        qCWarning(logConfig) << "Root of" << file.fileName() << "is not an object";
-        return;
-    }
 
-    m_root = doc.object();
+    m_watcher = std::make_unique<utils::FileWatcher>(configPath());
+    QObject::connect(m_watcher.get(), &utils::FileWatcher::changed, m_watcher.get(), [this] {
+        reloadWatched();
+    });
+}
+
+void Config::reloadWatched() {
+    auto root = readRoot();
+
+    if (!root && QFile::exists(configPath()))
+        return;
+
+    const QWriteLocker locker(&m_lock);
+    m_root = std::move(root).value_or({});
 }
 
 bool Config::setValue(QStringView path, const QJsonValue& value) {
@@ -103,6 +136,7 @@ bool Config::setValue(QStringView path, const QJsonValue& value) {
     if (keys.isEmpty() || keys.first().isEmpty())
         return false;
 
+    const QWriteLocker locker(&m_lock);
     m_root = setNested(m_root, keys, 0, value);
     return write();
 }

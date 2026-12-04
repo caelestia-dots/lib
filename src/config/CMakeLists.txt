@@ -7,5 +7,6 @@ add_library(caelestia-config OBJECT
 target_link_libraries(caelestia-config
     PUBLIC
         caelestia-headers
+        caelestia-utils
         Qt::Core
 )

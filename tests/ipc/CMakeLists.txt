@@ -1,4 +1,4 @@
-create_test(ipc ipc config)
+create_test(ipc ipc config utils)
 
 if(BUILD_QML)
     add_executable(test-ipc-qml qml_test.cpp)
@@ -11,4 +11,4 @@ endif()
 
 add_executable(ipc-manual manual.cpp)
 set_target_properties(ipc-manual PROPERTIES OUTPUT_NAME manual)
-target_link_libraries(ipc-manual PRIVATE caelestia-ipc caelestia-config)
+target_link_libraries(ipc-manual PRIVATE caelestia-ipc caelestia-config caelestia-utils)

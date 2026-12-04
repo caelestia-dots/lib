@@ -210,6 +210,34 @@ private slots:
         QCOMPARE(config.value(u"a..b").toInt(), 1);
         QCOMPARE(readJson(Config::configPath()), config.root());
     }
+
+    // Watching cannot be turned off, so these run last
+
+    void watchReloadsOnChange() {
+        auto& config = Config::instance();
+        config.watch();
+
+        writeFile(Config::configPath(), R"({"name":"watched"})");
+        QTRY_COMPARE(config.value(u"name").toString(), u"watched"_s);
+    }
+
+    void watchKeepsRootOnInvalidFile() {
+        auto& config = Config::instance();
+        config.watch();
+        QTest::qWait(100); // Flush the event from init()
+
+        writeFile(Config::configPath(), "not json");
+        QTest::qWait(200);
+        QCOMPARE(config.value(u"name").toString(), u"caelestia"_s);
+    }
+
+    void watchDropsMissingFile() {
+        auto& config = Config::instance();
+        config.watch();
+
+        QVERIFY(QFile::remove(Config::configPath()));
+        QTRY_VERIFY(config.root().isEmpty());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestConfig)

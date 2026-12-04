@@ -2,18 +2,28 @@
 
 #include <qjsonobject.h>
 #include <qjsonvalue.h>
+#include <qreadwritelock.h>
 #include <qstring.h>
 #include <qtclasshelpermacros.h>
+
+#include <memory>
 
 #include "caelestia/config/apps.hpp"
 #include "caelestia/config/paths.hpp"
 #include "caelestia/config/theme.hpp"
+
+namespace caelestia::utils {
+
+class FileWatcher;
+
+} // namespace caelestia::utils
 
 namespace caelestia::config {
 
 class Config {
 public:
     Q_DISABLE_COPY_MOVE(Config)
+    ~Config();
 
     static Config& instance();
 
@@ -24,6 +34,7 @@ public:
     [[nodiscard]] QJsonValue value(QStringView path, const QJsonValue& fallback = QJsonValue::Undefined) const;
 
     void reload();
+    void watch();
     bool setValue(QStringView path, const QJsonValue& value);
 
     // Config options
@@ -35,12 +46,16 @@ private:
     explicit Config();
 
     [[nodiscard]] bool write() const;
+    void reloadWatched();
 
     QJsonObject m_root;
+    mutable QReadWriteLock m_lock;
 
     ConfigApps const m_apps;
     ConfigPaths const m_paths;
     ConfigTheme const m_theme;
+
+    std::unique_ptr<utils::FileWatcher> m_watcher;
 };
 
 } // namespace caelestia::config

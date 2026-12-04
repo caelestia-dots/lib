@@ -1,4 +1,4 @@
-create_test(config config)
-create_test(config apps)
-create_test(config paths)
-create_test(config theme)
+create_test(config config utils)
+create_test(config apps utils)
+create_test(config paths utils)
+create_test(config theme utils)

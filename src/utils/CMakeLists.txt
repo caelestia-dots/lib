@@ -4,6 +4,8 @@ add_library(caelestia-utils OBJECT
     hypr.cpp
     process.cpp
     cacheworker.cpp
+    filewatcher.cpp
+    ${PROJECT_SOURCE_DIR}/include/caelestia/utils/filewatcher.hpp
 )
 target_link_libraries(caelestia-utils
     PUBLIC
