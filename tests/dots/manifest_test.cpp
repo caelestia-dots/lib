@@ -1,0 +1,200 @@
+#include <qlist.h>
+#include <qstring.h>
+#include <qstringlist.h>
+#include <qtest.h>
+
+#include <tuple>
+
+#include "caelestia/dots/manifest.hpp"
+
+using namespace caelestia::dots;
+using Qt::StringLiterals::operator""_s;
+
+namespace {
+
+constexpr auto k_example = R"(
+version = 1
+
+packages = ["caelestia-shell", "caelestia-cli"]
+
+[hooks]
+pre_install   = []
+post_install  = ["caelestia shell -d >/dev/null"]
+pre_update    = []
+post_update   = ["caelestia shell -r -d >/dev/null"]
+pre_packages  = []
+post_packages = []
+pre_files     = []
+post_files    = []
+
+[[groups]]
+name = "aur_helper"
+default = ["paru"]
+min = 1
+max = 1
+[[groups.members]]
+name = "paru"
+packages = ["paru"]
+[[groups.members]]
+name = "yay"
+packages = ["yay"]
+
+[[groups]]
+name = "browser"
+default = ["firefox"]
+min = 0
+max = 0
+[[groups.members]]
+name = "firefox"
+packages = ["firefox", "local:packages/caelestia-firefox-theme"]
+conflicts = []
+hooks.post_packages = ["bash $CAELESTIA_DOTS/firefox/init_firefox.sh"]
+[[groups.members.entries]]
+src = "firefox/userChrome.css"
+dest = "$HOME/.mozilla/firefox/*.default*/chrome/userChrome.css"
+[[groups.members]]
+name = "zen"
+packages = ["zen-browser-bin", "firefox"]
+hooks.post_packages = ["echo zen"]
+)";
+
+QString withBody(const QString& body) {
+    return u"version = 1\n"_s + body;
+}
+
+} // namespace
+
+class TestManifest : public QObject {
+    Q_OBJECT
+
+private slots:
+
+    void parsesFullExample() {
+        const auto m = parseManifest(QString::fromUtf8(k_example));
+        QCOMPARE(m.packages, (QStringList{ u"caelestia-shell"_s, u"caelestia-cli"_s }));
+        QCOMPARE(m.hooks.postInstall.size(), 1);
+        QCOMPARE(m.groups.size(), 2);
+        QCOMPARE(m.group(u"browser"_s)->max, 0);
+        QCOMPARE(m.component(u"firefox"_s)->hooks.postPackages.size(), 1);
+        QCOMPARE(m.component(u"firefox"_s)->entries.first().dest,
+            u"$HOME/.mozilla/firefox/*.default*/chrome/userChrome.css"_s);
+        QCOMPARE(m.groupOf(u"paru"_s)->name, u"aur_helper"_s);
+        const auto all = m.components();
+        QStringList names;
+        for (const auto* comp : all)
+            names << comp->name;
+        QCOMPARE(names, (QStringList{ u"paru"_s, u"yay"_s, u"firefox"_s, u"zen"_s }));
+        QVERIFY(m.groupOf(u"nope"_s) == nullptr);
+    }
+
+    void rejectsMissingVersion() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError, std::ignore = parseManifest(u"packages = []\n"_s));
+    }
+
+    void rejectsNewerVersion() {
+        try {
+            std::ignore = parseManifest(u"version = 2\n"_s);
+            QFAIL("expected ManifestError");
+        } catch (const ManifestError& e) {
+            QVERIFY(QString::fromUtf8(e.what()).contains(u"update"_s));
+        }
+    }
+
+    void rejectsLegacyShape() {
+        try {
+            std::ignore = parseManifest(withBody(u"post_install = [\"x\"]\n"_s));
+            QFAIL("expected ManifestError");
+        } catch (const ManifestError& e) {
+            QVERIFY(QString::fromUtf8(e.what()).contains(u"[hooks]"_s));
+        }
+        try {
+            std::ignore = parseManifest(withBody(u"[[components]]\nname = \"a\"\n"_s));
+            QFAIL("expected ManifestError");
+        } catch (const ManifestError& e) {
+            QVERIFY(QString::fromUtf8(e.what()).contains(u"[[groups.members]]"_s));
+        }
+    }
+
+    void rejectsUnknownKey() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError,
+            std::ignore =
+                parseManifest(withBody(u"[[groups]]\nname = \"g\"\n[[groups.members]]\nname = \"a\"\nfoo = 1\n"_s)));
+        QVERIFY_THROWS_EXCEPTION(
+            ManifestError, std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"g\"\nmembers = [\"a\"]\n"_s)));
+    }
+
+    void rejectsUnknownHookKey() {
+        try {
+            std::ignore = parseManifest(withBody(u"[hooks]\nbogus_hook = []\n"_s));
+            QFAIL("expected ManifestError");
+        } catch (const ManifestError& e) {
+            QVERIFY(QString::fromUtf8(e.what()).contains(u"bogus_hook"_s));
+        }
+    }
+
+    void rejectsUnknownTopLevelKey() {
+        try {
+            std::ignore = parseManifest(withBody(u"bogus_key = 1\n"_s));
+            QFAIL("expected ManifestError");
+        } catch (const ManifestError& e) {
+            QVERIFY(QString::fromUtf8(e.what()).contains(u"bogus_key"_s));
+        }
+    }
+
+    void rejectsDuplicateMemberNames() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError,
+            std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"g1\"\n[[groups.members]]\nname = \"a\"\n"
+                                                 "[[groups]]\nname = \"g2\"\n[[groups.members]]\nname = \"a\"\n"_s)));
+        QVERIFY_THROWS_EXCEPTION(ManifestError,
+            std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"g\"\n[[groups.members]]\nname = \"a\"\n"
+                                                 "[[groups.members]]\nname = \"a\"\n"_s)));
+    }
+
+    void rejectsUnknownDefault() {
+        QVERIFY_THROWS_EXCEPTION(
+            ManifestError, std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"g\"\ndefault = [\"nope\"]\n"
+                                                                "[[groups.members]]\nname = \"a\"\n"_s)));
+    }
+
+    void rejectsAurHelperMinZero() {
+        QVERIFY_THROWS_EXCEPTION(
+            ManifestError, std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"aur_helper\"\n"
+                                                                "[[groups.members]]\nname = \"a\"\n"_s)));
+    }
+
+    void rejectsBadBounds() {
+        const auto body = u"[[groups]]\nname = \"g\"\n%1\n[[groups.members]]\nname = \"a\"\n"_s;
+        QVERIFY_THROWS_EXCEPTION(ManifestError, std::ignore = parseManifest(withBody(body.arg(u"min = -1"_s))));
+        QVERIFY_THROWS_EXCEPTION(ManifestError, std::ignore = parseManifest(withBody(body.arg(u"max = -1"_s))));
+        QVERIFY_THROWS_EXCEPTION(ManifestError, std::ignore = parseManifest(withBody(body.arg(u"min = 2\nmax = 1"_s))));
+    }
+
+    void rejectsDuplicateGroups() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError,
+            std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"g\"\n[[groups]]\nname = \"g\"\n"_s)));
+    }
+
+    void packagesForDedupesAndSkipsHelpers() {
+        const auto m = parseManifest(QString::fromUtf8(k_example));
+        const QStringList enabled{ u"zen"_s, u"firefox"_s, u"paru"_s };
+        QCOMPARE(m.packagesFor(enabled), (QStringList{ u"caelestia-shell"_s, u"caelestia-cli"_s, u"firefox"_s,
+                                             u"local:packages/caelestia-firefox-theme"_s, u"zen-browser-bin"_s }));
+        QCOMPARE(m.aurHelpersFor(enabled), (QStringList{ u"paru"_s }));
+    }
+
+    void hooksForMergesGlobalThenComponents() {
+        const auto m = parseManifest(QString::fromUtf8(k_example));
+        const auto hooks = m.hooksFor({ u"zen"_s, u"firefox"_s });
+        QCOMPARE(hooks.postInstall, (QStringList{ u"caelestia shell -d >/dev/null"_s }));
+        QCOMPARE(hooks.postPackages, (QStringList{ u"bash $CAELESTIA_DOTS/firefox/init_firefox.sh"_s, u"echo zen"_s }));
+    }
+
+    void entriesForListsEnabledOnly() {
+        const auto m = parseManifest(QString::fromUtf8(k_example));
+        QCOMPARE(m.entriesFor({ u"firefox"_s }).size(), 1);
+        QVERIFY(m.entriesFor({ u"zen"_s }).isEmpty());
+    }
+};
+
+QTEST_GUILESS_MAIN(TestManifest)
+#include "manifest_test.moc"

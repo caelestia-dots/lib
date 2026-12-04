@@ -36,6 +36,7 @@ if(BUILD_QML)
 endif()
 
 add_subdirectory(src/config)
+add_subdirectory(src/dots)
 add_subdirectory(src/ipc)
 add_subdirectory(src/utils)
 add_subdirectory(src/media)
@@ -61,6 +62,7 @@ target_link_libraries(caelestia
         Qt::Gui
     PRIVATE
         caelestia-config
+        caelestia-dots
         caelestia-ipc
         caelestia-media
         caelestia-packages

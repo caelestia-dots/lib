@@ -10,6 +10,7 @@
   wayland,
   wayland-protocols,
   m3colours,
+  tomlplusplus,
   debug ? false,
 }: let
   version = "0.0.1";
@@ -32,6 +33,7 @@ in
       ffmpeg
       wayland
       wayland-protocols
+      tomlplusplus
     ];
 
     cmakeFlags = [

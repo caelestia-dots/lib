@@ -1,0 +1,104 @@
+#include "caelestia/dots/generator.hpp"
+
+#include <qset.h>
+
+#include <algorithm>
+#include <utility>
+
+#include "util.hpp"
+
+namespace caelestia::dots {
+
+namespace {
+
+using Qt::StringLiterals::operator""_s;
+
+} // namespace
+
+Generator::Generator(const Manifest& manifest)
+    : m_manifest(manifest) {}
+
+Config Generator::defaults() const {
+    Config config;
+    for (const auto& group : m_manifest.groups)
+        config.groups.insert(group.name, group.defaults);
+    return config;
+}
+
+Config Generator::fromOverrides(const Overrides& overrides) const {
+    for (const auto& name : overrides.enable) {
+        if (m_manifest.groupOf(name) == nullptr)
+            fail<ConfigError>(u"unknown component %1"_s.arg(name));
+        if (overrides.disable.contains(name))
+            fail<ConfigError>(u"component %1 is both enabled and disabled"_s.arg(name));
+    }
+    for (const auto& name : overrides.disable) {
+        if (m_manifest.groupOf(name) == nullptr)
+            fail<ConfigError>(u"unknown component %1"_s.arg(name));
+    }
+
+    auto config = defaults();
+    for (const auto& name : overrides.enable)
+        config.groups[m_manifest.groupOf(name)->name] << name;
+    for (const auto& name : overrides.disable)
+        config.groups[m_manifest.groupOf(name)->name].remove(name);
+    return config;
+}
+
+Validation Generator::validate(const Config& config) const {
+    return caelestia::dots::validate(m_manifest, config);
+}
+
+QList<Group> Generator::openGroups(const Config& config) const {
+    QList<Group> open;
+    for (const auto& group : m_manifest.groups) {
+        if (!config.groups.contains(group.name))
+            open << group;
+    }
+    return open;
+}
+
+Generator::Reconcile Generator::reconcile(const Manifest& old, const Config& config) const {
+    Reconcile out;
+    for (const auto& group : m_manifest.groups) {
+        const auto* oldGroup = old.group(group.name);
+        if (oldGroup == nullptr) {
+            if (!config.groups.contains(group.name))
+                out.newGroups << group;
+            continue;
+        }
+
+        QStringList added;
+        for (const auto& member : group.members) {
+            if (std::ranges::find(oldGroup->members, member.name, &Component::name) == oldGroup->members.end())
+                added << member.name;
+        }
+
+        if (!added.isEmpty())
+            out.newMembers.insert(group.name, added);
+    }
+
+    for (auto it = config.groups.cbegin(); it != config.groups.cend(); ++it) {
+        const auto* group = m_manifest.group(it.key());
+        if (group == nullptr) {
+            out.removedGroups << it.key();
+            continue;
+        }
+
+        QStringList removed;
+        for (const auto& pick : std::as_const(it.value())) {
+            if (std::ranges::find(group->members, pick, &Component::name) == group->members.end())
+                removed << pick;
+        }
+
+        if (removed.isEmpty())
+            continue;
+
+        removed.sort();
+        out.removedMembers.insert(it.key(), removed);
+    }
+    out.removedGroups.sort();
+    return out;
+}
+
+} // namespace caelestia::dots
