@@ -192,6 +192,18 @@ private slots:
 
     void resumeFailsWhenIdle() { QVERIFY(!record::resume()); }
 
+    void togglePauseFlipsState() {
+        QVERIFY(record::start(options()));
+        QVERIFY(waitForLog(u"-o"_s));
+
+        QVERIFY(record::togglePause());
+        QVERIFY(record::state().paused);
+        QVERIFY(record::togglePause());
+        QVERIFY(!record::state().paused);
+    }
+
+    void togglePauseFailsWhenIdle() { QVERIFY(!record::togglePause()); }
+
     void stopWaitsForExitAndClears() {
         QVERIFY(record::start(options()));
         QVERIFY(waitForLog(u"-o"_s));

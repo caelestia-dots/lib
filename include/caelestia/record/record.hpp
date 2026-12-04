@@ -37,5 +37,6 @@ struct State {
 
 [[nodiscard]] bool pause();
 [[nodiscard]] bool resume();
+[[nodiscard]] bool togglePause();
 
 } // namespace caelestia::record

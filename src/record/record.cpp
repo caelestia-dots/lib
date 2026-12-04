@@ -150,7 +150,7 @@ bool signal(qint64 pid, int sig) {
     return false;
 }
 
-bool setPaused(bool paused) {
+bool setPaused(std::optional<bool> target) {
     QLockFile lockFile(lockPath());
     if (!lock(lockFile))
         return false;
@@ -161,7 +161,9 @@ bool setPaused(bool paused) {
         return false;
     }
 
-    if ((persisted->pausedSince != 0) == paused) {
+    const bool isPaused = persisted->pausedSince != 0;
+    const bool paused = target.value_or(!isPaused);
+    if (isPaused == paused) {
         qCWarning(lcRecord) << "Recording is already" << (paused ? "paused" : "running");
         return false;
     }
@@ -275,6 +277,10 @@ bool pause() {
 
 bool resume() {
     return setPaused(false);
+}
+
+bool togglePause() {
+    return setPaused(std::nullopt);
 }
 
 } // namespace caelestia::record
