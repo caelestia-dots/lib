@@ -1,6 +1,7 @@
 #include "processtransaction.hpp"
 
 #include <qloggingcategory.h>
+#include <qmetaobject.h>
 
 namespace caelestia::packages {
 
@@ -46,17 +47,34 @@ ProcessTransaction::ProcessTransaction(const QString& program, const QStringList
         finish(status == QProcess::NormalExit && exitCode == 0);
     });
 
-    qCDebug(lcTransaction) << "Running" << program << arguments;
-    process->start(program, arguments);
+    QMetaObject::invokeMethod(
+        this,
+        [this, process, program, arguments] {
+            m_started = true;
+            if (m_cancelled) {
+                process->deleteLater();
+                finish(false);
+                return;
+            }
+            qCDebug(lcTransaction) << "Running" << program << arguments;
+            process->start(program, arguments);
+        },
+        Qt::QueuedConnection);
 }
 
 ProcessTransaction::~ProcessTransaction() {
-    if (m_process)
-        m_process->disconnect(this);
+    if (!m_process)
+        return;
+
+    m_process->disconnect(this);
+    if (!m_started)
+        m_process->deleteLater();
 }
 
 void ProcessTransaction::cancel() {
-    if (m_process && m_process->state() != QProcess::NotRunning)
+    if (!m_started)
+        m_cancelled = true;
+    else if (m_process && m_process->state() != QProcess::NotRunning)
         m_process->terminate();
 }
 

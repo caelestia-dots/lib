@@ -26,6 +26,8 @@ private:
 
     const QPointer<QProcess> m_process;
     QByteArray m_pending;
+    bool m_started = false;
+    bool m_cancelled = false;
 };
 
 } // namespace caelestia::packages

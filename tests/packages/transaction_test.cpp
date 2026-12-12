@@ -88,11 +88,52 @@ private slots:
 
     void destroyingDetachesRunningProcess() {
         const auto marker = m_root.filePath(u"detached"_s);
-        auto transaction = std::make_unique<ProcessTransaction>(
-            u"sh"_s, QStringList{ u"-c"_s, u"sleep 0.2; touch "_s + marker }, env(u"0"_s), false);
+        const auto started = m_root.filePath(u"detached-started"_s);
+        auto transaction = std::make_unique<ProcessTransaction>(u"sh"_s,
+            QStringList{ u"-c"_s, u"touch '%1'; sleep 0.2; touch '%2'"_s.arg(started, marker) }, env(u"0"_s), false);
         QVERIFY(transaction->running());
+        QTRY_VERIFY(QFileInfo::exists(started));
         transaction.reset();
         QTRY_VERIFY_WITH_TIMEOUT(QFileInfo::exists(marker), 5000);
+    }
+
+    void neverFinishesInsideConstructor() {
+        const ProcessTransaction transaction(m_root.filePath(u"missing"_s), {}, env(u"0"_s), false);
+        const QSignalSpy lines(&transaction, &Transaction::outputLine);
+        QSignalSpy finished(&transaction, &Transaction::finished);
+
+        QVERIFY(transaction.running());
+        QVERIFY(finished.isEmpty());
+        QVERIFY(lines.isEmpty());
+        QVERIFY(finished.wait());
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(finished.first().first().toBool(), false);
+    }
+
+    void cancelBeforeStartSkipsProgram() {
+        const auto marker = m_root.filePath(u"cancelled"_s);
+        ProcessTransaction transaction(u"touch"_s, { marker }, env(u"0"_s), false);
+        QSignalSpy finished(&transaction, &Transaction::finished);
+
+        transaction.cancel();
+        QVERIFY(finished.isEmpty());
+        QVERIFY(finished.wait());
+        QTest::qWait(200);
+
+        QCOMPARE(finished.size(), 1);
+        QCOMPARE(finished.first().first().toBool(), false);
+        QVERIFY(!QFileInfo::exists(marker));
+    }
+
+    void destroyBeforeStartSkipsProgram() {
+        const auto marker = m_root.filePath(u"destroyed"_s);
+        QTest::failOnWarning();
+
+        auto transaction = std::make_unique<ProcessTransaction>(u"touch"_s, QStringList{ marker }, env(u"0"_s), false);
+        transaction.reset();
+        QTest::qWait(200);
+
+        QVERIFY(!QFileInfo::exists(marker));
     }
 
     void inheritedStdioFinishesWithoutOutput() {

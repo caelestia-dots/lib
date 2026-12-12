@@ -3,8 +3,12 @@
 #include <qfuture.h>
 #include <qhash.h>
 #include <qlist.h>
+#include <qmetaobject.h>
 #include <qstring.h>
+#include <qstringlist.h>
+#include <qvariant.h>
 
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -15,7 +19,13 @@ public:
     using Package = caelestia::packages::Package;
     using Transaction = caelestia::packages::Transaction;
 
-    QHash<QString, QList<Package>> installedPackages;
+    mutable QHash<QString, QList<Package>> installedPackages;
+    bool tracking = false;
+    bool failInstall = false;
+    std::function<std::unique_ptr<Transaction>()> installTransaction;
+    mutable QList<QStringList> installCalls;
+    mutable QList<QStringList> removeCalls;
+    mutable QList<QStringList> markCalls;
 
     FakeBackend()
         : Backend(caelestia::packages::Mode::Unattended) {}
@@ -46,20 +56,50 @@ public:
 
     [[nodiscard]] std::unique_ptr<Transaction> upgrade() const override { return notImplemented(); }
 
-    [[nodiscard]] std::unique_ptr<Transaction> install(const QStringList& /*names*/) const override {
-        return notImplemented();
+    [[nodiscard]] std::unique_ptr<Transaction> install(const QStringList& names) const override {
+        installCalls << names;
+        if (installTransaction)
+            return installTransaction();
+        if (failInstall)
+            return Transaction::failed(QStringLiteral("install exploded"));
+
+        QHash<QString, QList<Package>> installedNames;
+        for (const auto& name : names)
+            installedNames.insert(
+                name, { Package{ .name = name, .version = QStringLiteral("1"), .source = QStringLiteral("test") } });
+        if (tracking)
+            installedPackages.insert(installedNames);
+        return std::make_unique<Succeeded>(QVariant::fromValue(installedNames));
     }
 
-    [[nodiscard]] std::unique_ptr<Transaction> remove(const QStringList& /*names*/) const override {
-        return notImplemented();
+    [[nodiscard]] std::unique_ptr<Transaction> remove(const QStringList& names) const override {
+        removeCalls << names;
+        if (tracking) {
+            for (const auto& name : names)
+                installedPackages.remove(name);
+        }
+        return std::make_unique<Succeeded>(QVariant());
     }
 
     [[nodiscard]] std::unique_ptr<Transaction> mark(
-        const QStringList& /*names*/, caelestia::packages::InstallReason /*reason*/) const override {
-        return notImplemented();
+        const QStringList& names, caelestia::packages::InstallReason /*reason*/) const override {
+        markCalls << names;
+        return std::make_unique<Succeeded>(QVariant());
     }
 
 private:
+    class Succeeded : public Transaction {
+    public:
+        explicit Succeeded(const QVariant& result) {
+            QMetaObject::invokeMethod(
+                this,
+                [this, result] {
+                    finish(true, result);
+                },
+                Qt::QueuedConnection);
+        }
+    };
+
     static std::unique_ptr<Transaction> notImplemented() {
         return Transaction::failed(QStringLiteral("not implemented"));
     }

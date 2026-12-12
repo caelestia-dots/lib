@@ -736,12 +736,12 @@ private slots:
 
         const auto first = plan(manifest, Config(), State(), clone.source, tip, &backend);
         QCOMPARE(first.place.size(), 4);
-        Deployer deployer(clone.source.dir(), { home });
-        for (const auto& change : first.place)
-            deployer.placeFile(clone.source.workingPath(change.repoPath), change.dest);
         State state;
+        for (const auto& change : first.place) {
+            Deployer::placeFile(clone.source.workingPath(change.repoPath), change.dest);
+            state.deployedFiles.insert(change.dest, change.repoPath);
+        }
         state.appliedRev = tip;
-        state.deployedFiles = deployer.deployedFiles();
 
         const auto second = plan(manifest, Config(), state, clone.source, tip, &backend);
 
@@ -764,13 +764,13 @@ private slots:
         const HomeGuard guard(home);
         const auto manifest = treeManifest();
         FakeBackend backend;
-        Deployer deployer(clone.source.dir(), { home });
         const auto initial = plan(manifest, Config(), State(), clone.source, first, &backend);
-        for (const auto& change : initial.place)
-            deployer.placeFile(clone.source.workingPath(change.repoPath), change.dest);
         State state;
+        for (const auto& change : initial.place) {
+            Deployer::placeFile(clone.source.workingPath(change.repoPath), change.dest);
+            state.deployedFiles.insert(change.dest, change.repoPath);
+        }
         state.appliedRev = first;
-        state.deployedFiles = deployer.deployedFiles();
         const auto second = repo.commit({ { u"foot/sub/x.conf"_s, "b2" } }, u"second"_s);
         clone.source.ensure();
         clone.source.checkout(second);
@@ -799,13 +799,13 @@ private slots:
         const HomeGuard guard(home);
         const auto manifest = treeManifest();
         FakeBackend backend;
-        Deployer deployer(clone.source.dir(), { home });
         const auto initial = plan(manifest, Config(), State(), clone.source, tip, &backend);
-        for (const auto& change : initial.place)
-            deployer.placeFile(clone.source.workingPath(change.repoPath), change.dest);
         State state;
+        for (const auto& change : initial.place) {
+            Deployer::placeFile(clone.source.workingPath(change.repoPath), change.dest);
+            state.deployedFiles.insert(change.dest, change.repoPath);
+        }
         state.appliedRev = QString(40, u'a');
-        state.deployedFiles = deployer.deployedFiles();
         writeFile(home + u"/.config/foot/foot.ini"_s, "edited");
 
         const auto result = plan(manifest, Config(), state, clone.source, tip, &backend);

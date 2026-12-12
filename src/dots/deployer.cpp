@@ -2,7 +2,6 @@
 
 #include <qbytearray.h>
 #include <qdir.h>
-#include <qdiriterator.h>
 #include <qfile.h>
 #include <qfileinfo.h>
 #include <qstandardpaths.h>
@@ -34,9 +33,8 @@ QString cleanDirName(const QString& path) {
 
 } // namespace
 
-Deployer::Deployer(QString root, QStringList protectedDirs)
-    : m_root(std::move(root))
-    , m_protectedDirs(std::move(protectedDirs)) {
+Deployer::Deployer(QStringList protectedDirs)
+    : m_protectedDirs(std::move(protectedDirs)) {
     for (auto& dir : m_protectedDirs)
         dir = QDir::cleanPath(dir);
 }
@@ -55,35 +53,7 @@ QStringList Deployer::defaultProtected() {
     return dirs;
 }
 
-void Deployer::place(const QString& src, const QString& dest) {
-    if (QFileInfo(src).isDir())
-        placeTree(src, dest);
-    else
-        placeFile(src, dest);
-}
-
-void Deployer::placeTree(const QString& src, const QString& dest) {
-    const QFileInfo destInfo(dest);
-    if (destInfo.isSymLink() || destInfo.isFile())
-        remove(dest);
-
-    makePath(dest);
-
-    const QDir srcDir(src);
-    QDirIterator it(
-        src, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        const QString path = it.next();
-        const QFileInfo info = it.fileInfo();
-        const QString target = dest + u"/"_s + srcDir.relativeFilePath(path);
-        if (info.isFile())
-            placeFile(path, target);
-        else if (info.isDir())
-            makePath(target);
-    }
-}
-
-void Deployer::placeFile(const QString& src, const QString& dest, bool record) {
+void Deployer::placeFile(const QString& src, const QString& dest) {
     const QFileInfo destInfo(dest);
     if (destInfo.isDir() && !destInfo.isSymLink())
         remove(dest);
@@ -121,14 +91,11 @@ void Deployer::placeFile(const QString& src, const QString& dest, bool record) {
         const int err = errno;
         abort(u"Failed to rename "_s + tempPath + u" to "_s + dest + u": "_s + QString::fromLocal8Bit(strerror(err)));
     }
-
-    if (record)
-        m_deployedFiles[QDir::cleanPath(dest)] = QDir(m_root).relativeFilePath(src);
 }
 
 QString Deployer::writeNew(const QString& src, const QString& dest) {
     const QString path = dest + u".new"_s;
-    placeFile(src, path, false);
+    placeFile(src, path);
     return path;
 }
 
@@ -149,10 +116,6 @@ void Deployer::pruneEmptyDirs(const QString& start, const QString& stop) const {
             break;
         parent = cleanDirName(parent);
     }
-}
-
-const QHash<QString, QString>& Deployer::deployedFiles() const {
-    return m_deployedFiles;
 }
 
 } // namespace caelestia::dots

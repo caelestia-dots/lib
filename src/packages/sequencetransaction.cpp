@@ -50,9 +50,13 @@ void SequenceTransaction::next() {
 }
 
 void SequenceTransaction::onStepFinished(bool ok) {
+    const bool hadOutput = !m_current->output().isEmpty();
     m_current.release()->deleteLater();
     if (!ok) {
-        append(m_cancelled ? QStringLiteral("cancelled") : QStringLiteral("step %1 failed").arg(m_index + 1));
+        if (m_cancelled)
+            append(QStringLiteral("cancelled"));
+        else if (!hadOutput)
+            append(QStringLiteral("step %1 failed").arg(m_index + 1));
         finish(false);
         return;
     }

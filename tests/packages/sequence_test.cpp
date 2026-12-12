@@ -1,3 +1,4 @@
+#include <qfileinfo.h>
 #include <qsignalspy.h>
 #include <qtemporarydir.h>
 #include <qtest.h>
@@ -84,7 +85,7 @@ private slots:
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
         QVERIFY(!thirdCalled);
-        QCOMPARE(transaction.output().last(), u"step 2 failed"_s);
+        QCOMPARE(transaction.output().last(), u"line two"_s);
     }
 
     void throwingResultFailsTransaction() {
@@ -114,20 +115,46 @@ private slots:
         QSignalSpy finished(&transaction, &Transaction::finished);
 
         QVERIFY(finished.wait());
-        QCOMPARE(transaction.output(), (QStringList{ u"nope"_s, u"step 1 failed"_s }));
+        QCOMPARE(transaction.output(), QStringList{ u"nope"_s });
+    }
+
+    void failedStepKeepsItsLastLine() {
+        const SequenceTransaction::Step boom = [] {
+            return std::make_unique<ProcessTransaction>(u"sh"_s, QStringList{ u"-c"_s, u"echo boom; exit 1"_s },
+                QProcessEnvironment::systemEnvironment(), false);
+        };
+        SequenceTransaction transaction({ boom });
+        QSignalSpy finished(&transaction, &Transaction::finished);
+
+        QVERIFY(finished.wait());
+        QVERIFY(!transaction.succeeded());
+        QCOMPARE(transaction.output(), QStringList{ u"boom"_s });
+    }
+
+    void silentFailedStepIsNamed() {
+        const SequenceTransaction::Step silent = [] {
+            return std::make_unique<ProcessTransaction>(
+                u"sh"_s, QStringList{ u"-c"_s, u"exit 1"_s }, QProcessEnvironment::systemEnvironment(), false);
+        };
+        SequenceTransaction transaction({ step(u"0"_s), silent });
+        QSignalSpy finished(&transaction, &Transaction::finished);
+
+        QVERIFY(finished.wait());
+        QVERIFY(!transaction.succeeded());
+        QCOMPARE(transaction.output().last(), u"step 2 failed"_s);
     }
 
     void cancelStopsCurrentStep() {
-        bool started = false;
-        const SequenceTransaction::Step sleeper = [&started] {
-            started = true;
-            return std::make_unique<ProcessTransaction>(
-                u"sleep"_s, QStringList{ u"30"_s }, QProcessEnvironment::systemEnvironment(), false);
+        const auto marker = m_root.filePath(u"sleeping"_s);
+        const SequenceTransaction::Step sleeper = [&marker] {
+            return std::make_unique<ProcessTransaction>(u"sh"_s,
+                QStringList{ u"-c"_s, u"touch '%1'; exec sleep 30"_s.arg(marker) },
+                QProcessEnvironment::systemEnvironment(), false);
         };
         SequenceTransaction transaction({ sleeper });
         QSignalSpy finished(&transaction, &Transaction::finished);
 
-        QTRY_VERIFY(started);
+        QTRY_VERIFY(QFileInfo::exists(marker));
         transaction.cancel();
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
