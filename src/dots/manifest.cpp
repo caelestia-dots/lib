@@ -151,13 +151,15 @@ Component parseComponent(const toml::node& node, const QString& where) {
 
 Group parseGroup(const toml::node& node, const QString& where) {
     const auto& table = requireTable(node, where);
-    checkKeys(table, { "name", "default", "min", "max", "members" }, where);
+    checkKeys(table, { "name", "label", "default", "min", "max", "members" }, where);
     const auto* name = table.get("name");
     if (name == nullptr)
         fail<ManifestError>(u"Missing 'name' in %1"_s.arg(where));
 
     Group group;
     group.name = readString(*name, where + u".name"_s);
+    if (const auto* child = table.get("label"))
+        group.label = readString(*child, group.name + u".label"_s);
     if (const auto* child = table.get("default")) {
         const auto defaults = readStrings(*child, group.name + u".default"_s);
         group.defaults = { defaults.cbegin(), defaults.cend() };

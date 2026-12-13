@@ -29,6 +29,7 @@ post_files    = []
 
 [[groups]]
 name = "aur_helper"
+label = "AUR helper"
 default = ["paru"]
 min = 1
 max = 1
@@ -85,6 +86,25 @@ private slots:
             names << comp->name;
         QCOMPARE(names, (QStringList{ u"paru"_s, u"yay"_s, u"firefox"_s, u"zen"_s }));
         QVERIFY(m.groupOf(u"nope"_s) == nullptr);
+    }
+
+    void parsesGroupLabel() {
+        const auto m = parseManifest(QString::fromUtf8(k_example));
+        QCOMPARE(m.group(u"aur_helper"_s)->label, u"AUR helper"_s);
+        QCOMPARE(m.group(u"aur_helper"_s)->displayName(), u"AUR helper"_s);
+    }
+
+    void displayNameFallsBackToName() {
+        const auto m = parseManifest(QString::fromUtf8(k_example));
+        QVERIFY(m.group(u"browser"_s)->label.isEmpty());
+        QCOMPARE(m.group(u"browser"_s)->displayName(), u"browser"_s);
+        const auto empty = parseManifest(withBody(u"[[groups]]\nname = \"g\"\nlabel = \"\"\n"_s));
+        QCOMPARE(empty.group(u"g"_s)->displayName(), u"g"_s);
+    }
+
+    void rejectsNonStringLabel() {
+        QVERIFY_THROWS_EXCEPTION(
+            ManifestError, std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"g\"\nlabel = 1\n"_s)));
     }
 
     void rejectsMissingVersion() {

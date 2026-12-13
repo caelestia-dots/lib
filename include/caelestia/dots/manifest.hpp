@@ -44,10 +44,14 @@ struct Component {
 
 struct Group {
     QString name;
+    QString label;
     QList<Component> members;
     QSet<QString> defaults;
     int min = 0;
     int max = 0;
+
+    // label, or name when the manifest gives none
+    [[nodiscard]] const QString& displayName() const { return label.isEmpty() ? name : label; }
 };
 
 struct Config;
