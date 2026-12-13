@@ -5,7 +5,7 @@
 
 namespace caelestia::dots {
 
-[[nodiscard]] QString configBackupDir(const QString& dir);
+[[nodiscard]] QString configBackupPath(const QString& dir);
 void backupConfigDir(const QString& dir = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
 
 } // namespace caelestia::dots

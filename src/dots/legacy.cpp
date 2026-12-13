@@ -109,6 +109,15 @@ QStringList filterLinks(const QStringList& candidates, const QString& legacyDir)
     return result;
 }
 
+QString copyArchive(const QString& from, const QString& to) {
+    QProcess cp;
+    cp.setStandardInputFile(QProcess::nullDevice());
+    cp.start(u"cp"_s, { u"-a"_s, u"--"_s, from, to });
+    if (!cp.waitForFinished(-1) || cp.exitStatus() != QProcess::NormalExit || cp.exitCode() != 0)
+        return QString::fromUtf8(cp.readAllStandardError()).trimmed();
+    return {};
+}
+
 void dereferenceLink(const QString& link, const QString& target) {
     const auto bak = link + u".bak"_s;
     if (!QFile::rename(link, bak))

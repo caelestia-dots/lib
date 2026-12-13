@@ -3,7 +3,6 @@
 #include <qdir.h>
 #include <qfile.h>
 #include <qfileinfo.h>
-#include <qprocess.h>
 #include <qstring.h>
 
 #include <tuple>
@@ -25,15 +24,6 @@ inline bool removePath(const QString& path) {
 
     const QFileInfo after(path);
     return !after.exists() && !after.isSymLink();
-}
-
-inline QString copyArchive(const QString& from, const QString& to) {
-    QProcess cp;
-    cp.setStandardInputFile(QProcess::nullDevice());
-    cp.start(QStringLiteral("cp"), { QStringLiteral("-a"), QStringLiteral("--"), from, to });
-    if (!cp.waitForFinished(-1) || cp.exitStatus() != QProcess::NormalExit || cp.exitCode() != 0)
-        return QString::fromUtf8(cp.readAllStandardError()).trimmed();
-    return {};
 }
 
 } // namespace caelestia::dots
