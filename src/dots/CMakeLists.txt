@@ -5,6 +5,7 @@ add_library(caelestia-dots OBJECT
     ${PROJECT_SOURCE_DIR}/include/caelestia/dots/check.hpp
     applier.cpp
     aurhelper.cpp
+    backup.cpp
     check.cpp
     config.cpp
     deployer.cpp
