@@ -106,6 +106,16 @@ Config Generator::resolve(const Reconcile& reconcile, const Config& config) cons
     for (const auto& group : reconcile.newGroups)
         out.groups.insert(group.name, group.defaults);
 
+    for (const auto& name : reconcile.removedGroups)
+        out.groups.remove(name);
+
+    for (auto it = reconcile.removedMembers.cbegin(); it != reconcile.removedMembers.cend(); ++it) {
+        const auto picks = out.groups.find(it.key());
+        if (picks == out.groups.end())
+            continue;
+        for (const auto& member : it.value())
+            picks->remove(member);
+    }
     for (auto it = reconcile.newMembers.cbegin(); it != reconcile.newMembers.cend(); ++it) {
         const auto* group = m_manifest.group(it.key());
         const auto picks = out.groups.find(it.key());
@@ -120,16 +130,6 @@ Config Generator::resolve(const Reconcile& reconcile, const Config& config) cons
         }
     }
 
-    for (const auto& name : reconcile.removedGroups)
-        out.groups.remove(name);
-
-    for (auto it = reconcile.removedMembers.cbegin(); it != reconcile.removedMembers.cend(); ++it) {
-        const auto picks = out.groups.find(it.key());
-        if (picks == out.groups.end())
-            continue;
-        for (const auto& member : it.value())
-            picks->remove(member);
-    }
     return out;
 }
 
