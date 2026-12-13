@@ -70,6 +70,38 @@ default = ["micro"]
 name = "micro"
 )";
 
+constexpr auto k_grown = R"(
+version = 1
+
+[[groups]]
+name = "aur_helper"
+default = ["paru", "nix"]
+min = 1
+max = 1
+[[groups.members]]
+name = "paru"
+[[groups.members]]
+name = "yay"
+[[groups.members]]
+name = "nix"
+
+[[groups]]
+name = "browser"
+default = ["firefox", "brave", "zen"]
+[[groups.members]]
+name = "firefox"
+[[groups.members]]
+name = "zen"
+[[groups.members]]
+name = "brave"
+[[groups.members]]
+name = "vivaldi"
+)";
+
+Manifest grown() {
+    return parseManifest(QString::fromUtf8(k_grown));
+}
+
 Manifest example() {
     return parseManifest(QString::fromUtf8(k_example));
 }
@@ -183,6 +215,57 @@ private slots:
         QVERIFY(r.newMembers.isEmpty());
         QVERIFY(r.removedGroups.isEmpty());
         QVERIFY(r.removedMembers.isEmpty());
+    }
+
+    void resolveAddsNewGroupDefaults() {
+        const auto old = example();
+        const auto m = next();
+        const Generator g(m);
+        const auto config = withGroups({ { u"aur_helper"_s, { u"paru"_s } }, { u"browser"_s, { u"firefox"_s } } });
+        const auto resolved = g.resolve(g.reconcile(old, config), config);
+        QCOMPARE(resolved.groups.size(), 3);
+        QCOMPARE(resolved.groups.value(u"editor"_s), (QSet<QString>{ u"micro"_s }));
+    }
+
+    void resolvePicksNewDefaultMembers() {
+        const auto old = example();
+        const auto m = grown();
+        const Generator g(m);
+        const auto config = withGroups({ { u"browser"_s, { u"firefox"_s } } });
+        const auto resolved = g.resolve(g.reconcile(old, config), config);
+        QCOMPARE(resolved.groups.value(u"browser"_s), (QSet<QString>{ u"firefox"_s, u"brave"_s }));
+        QVERIFY(!resolved.groups.contains(u"aur_helper"_s));
+    }
+
+    void resolveRespectsMax() {
+        const auto old = example();
+        const auto m = grown();
+        const Generator g(m);
+        const auto config = withGroups({ { u"aur_helper"_s, { u"paru"_s } } });
+        const auto resolved = g.resolve(g.reconcile(old, config), config);
+        QCOMPARE(resolved.groups.value(u"aur_helper"_s), (QSet<QString>{ u"paru"_s }));
+    }
+
+    void resolveDropsRemoved() {
+        const auto old = example();
+        const auto m = next();
+        const Generator g(m);
+        const auto config = withGroups({
+            { u"aur_helper"_s, { u"paru"_s, u"yay"_s } },
+            { u"browser"_s, { u"firefox"_s } },
+            { u"legacy"_s, { u"x"_s } },
+        });
+        const auto resolved = g.resolve(g.reconcile(old, config), config);
+        QVERIFY(!resolved.groups.contains(u"legacy"_s));
+        QCOMPARE(resolved.groups.value(u"aur_helper"_s), (QSet<QString>{ u"paru"_s }));
+        QCOMPARE(resolved.groups.value(u"browser"_s), (QSet<QString>{ u"firefox"_s }));
+    }
+
+    void resolveEmptyReconcileIsIdentity() {
+        const auto m = example();
+        const Generator g(m);
+        const auto config = g.fromOverrides({ .enable = { u"zen"_s }, .disable = {} });
+        QCOMPARE(g.resolve({}, config), config);
     }
 
     void overridesAreIdempotent() {

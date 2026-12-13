@@ -32,6 +32,7 @@ public:
     [[nodiscard]] Validation validate(const Config& config) const;
     [[nodiscard]] QList<Group> openGroups(const Config& config) const;
     [[nodiscard]] Reconcile reconcile(const Manifest& old, const Config& config) const;
+    [[nodiscard]] Config resolve(const Reconcile& reconcile, const Config& config) const;
 
 private:
     const Manifest& m_manifest;

@@ -101,4 +101,36 @@ Generator::Reconcile Generator::reconcile(const Manifest& old, const Config& con
     return out;
 }
 
+Config Generator::resolve(const Reconcile& reconcile, const Config& config) const {
+    auto out = config;
+    for (const auto& group : reconcile.newGroups)
+        out.groups.insert(group.name, group.defaults);
+
+    for (auto it = reconcile.newMembers.cbegin(); it != reconcile.newMembers.cend(); ++it) {
+        const auto* group = m_manifest.group(it.key());
+        const auto picks = out.groups.find(it.key());
+        if (group == nullptr || picks == out.groups.end())
+            continue;
+
+        for (const auto& member : group->members) {
+            if (group->max > 0 && picks->size() >= group->max)
+                break;
+            if (it.value().contains(member.name) && group->defaults.contains(member.name))
+                picks->insert(member.name);
+        }
+    }
+
+    for (const auto& name : reconcile.removedGroups)
+        out.groups.remove(name);
+
+    for (auto it = reconcile.removedMembers.cbegin(); it != reconcile.removedMembers.cend(); ++it) {
+        const auto picks = out.groups.find(it.key());
+        if (picks == out.groups.end())
+            continue;
+        for (const auto& member : it.value())
+            picks->remove(member);
+    }
+    return out;
+}
+
 } // namespace caelestia::dots
