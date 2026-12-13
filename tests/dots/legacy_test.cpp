@@ -99,6 +99,19 @@ private slots:
         QVERIFY(legacy::symlinks(repo, m_dirs).isEmpty());
         QCOMPARE(legacy::toDelete(repo, m_dirs), QStringList{ repo });
     }
+
+    void danglingLinkIsDeletedNotDereferenced() {
+        const auto repo = m_dirs.home + u"/elsewhere/caelestia"_s;
+        initRepo(repo, legacy::k_legacyUrl.toString());
+        const auto link = m_dirs.config + u"/hypr"_s;
+        QVERIFY(QFile::link(repo + u"/hypr"_s, link));
+
+        QVERIFY(legacy::detect(m_dirs).isEmpty());
+        QCOMPARE(legacy::symlinks(repo, m_dirs), QStringList{ link });
+        QVERIFY(legacy::dereference({ link }).isEmpty());
+        QVERIFY(QFileInfo(link).isSymLink());
+        QCOMPARE(legacy::toDelete(repo, m_dirs), (QStringList{ link, repo }));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestLegacy)

@@ -40,7 +40,19 @@ private slots:
         QVERIFY(QFileInfo::exists(configBackupDir(dir) + u"/new.txt"_s));
         QVERIFY(!QFileInfo::exists(configBackupDir(dir) + u"/old.txt"_s));
         QCOMPARE(configBackupDir(dir), dir + u".bak"_s);
-        QVERIFY_THROWS_EXCEPTION(std::runtime_error, backupConfigDir(dir + u"/missing"_s));
+    }
+
+    void failedCopyKeepsOldBackup() {
+        const QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto dir = tmp.filePath(u"missing"_s);
+        const auto backup = configBackupDir(dir);
+        writeFile(backup + u"/old.txt"_s, "old");
+
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, backupConfigDir(dir));
+
+        QVERIFY(QFileInfo::exists(backup + u"/old.txt"_s));
+        QCOMPARE(QDir(tmp.path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList{ u"missing.bak"_s });
     }
 };
 

@@ -16,12 +16,15 @@ template <typename Error> [[noreturn]] void fail(const QString& message) {
     throw Error(message.toStdString());
 }
 
-inline void removePath(const QString& path) {
+inline bool removePath(const QString& path) {
     const QFileInfo info(path);
     if (info.isDir() && !info.isSymLink())
         std::ignore = QDir(path).removeRecursively();
     else
         std::ignore = QFile::remove(path);
+
+    const QFileInfo after(path);
+    return !after.exists() && !after.isSymLink();
 }
 
 inline QString copyArchive(const QString& from, const QString& to) {

@@ -76,7 +76,12 @@ QString findRepo(QString path, const QString& home) {
     git.setStandardInputFile(QProcess::nullDevice());
     git.setStandardErrorFile(QProcess::nullDevice());
     git.start(u"git"_s, { u"-C"_s, path, u"remote"_s, u"get-url"_s, u"origin"_s });
-    if (!git.waitForFinished(60000) || git.exitStatus() != QProcess::NormalExit || git.exitCode() != 0)
+    if (!git.waitForFinished(60000)) {
+        git.kill();
+        git.waitForFinished();
+        return {};
+    }
+    if (git.exitStatus() != QProcess::NormalExit || git.exitCode() != 0)
         return {};
     if (QString::fromUtf8(git.readAllStandardOutput()).trimmed() != k_legacyUrl)
         return {};
@@ -94,7 +99,11 @@ QStringList filterLinks(const QStringList& candidates, const QString& legacyDir)
     QStringList result;
     for (const auto& path : candidates) {
         const QFileInfo info(path);
-        if (info.isSymLink() && isInside(info.canonicalFilePath(), legacyDir))
+        if (!info.isSymLink())
+            continue;
+
+        const auto target = info.exists() ? info.canonicalFilePath() : QDir::cleanPath(info.symLinkTarget());
+        if (isInside(target, legacyDir))
             result << path;
     }
     return result;
@@ -107,9 +116,9 @@ void dereferenceLink(const QString& link, const QString& target) {
 
     const auto error = copyArchive(target, link);
     if (!error.isEmpty()) {
-        removePath(link);
-        std::ignore = QFile::rename(bak, link);
-        throw std::runtime_error(error.toStdString());
+        if (!removePath(link) || !QFile::rename(bak, link))
+            fail<std::runtime_error>(u"%1; link left at %2"_s.arg(error, bak));
+        fail<std::runtime_error>(error);
     }
     std::ignore = QFile::remove(bak);
 }
@@ -119,7 +128,7 @@ void dereferenceLink(const QString& link, const QString& target) {
 QString detect(const Dirs& dirs) {
     for (const auto& conf : k_confs) {
         const QFileInfo info(dirs.config + u'/' + conf);
-        if (!info.isSymLink())
+        if (!info.isSymLink() || !info.exists())
             continue;
 
         const auto repo = findRepo(info.canonicalFilePath(), dirs.home);
