@@ -1,6 +1,6 @@
 #pragma once
 
-#include <qstring.h>
+#include <qstringlist.h>
 #include <qtclasshelpermacros.h>
 
 namespace caelestia::config {
@@ -11,25 +11,29 @@ class ConfigApps {
 public:
     Q_DISABLE_COPY_MOVE(ConfigApps)
 
-    [[nodiscard]] static QString defaultTerminal();
-    [[nodiscard]] QString terminal() const;
-    void setTerminal(const QString& dir) const;
+    [[nodiscard]] static QStringList defaultTerminal();
+    [[nodiscard]] QStringList terminal() const;
+    void setTerminal(const QStringList& terminal) const;
 
-    [[nodiscard]] static QString defaultBrowser();
-    [[nodiscard]] QString browser() const;
-    void setBrowser(const QString& browser) const;
+    [[nodiscard]] static QStringList defaultBrowser();
+    [[nodiscard]] QStringList browser() const;
+    void setBrowser(const QStringList& browser) const;
 
-    [[nodiscard]] static QString defaultEditor();
-    [[nodiscard]] QString editor() const;
-    void setEditor(const QString& editor) const;
+    [[nodiscard]] static QStringList defaultEditor();
+    [[nodiscard]] QStringList editor() const;
+    void setEditor(const QStringList& editor) const;
 
-    [[nodiscard]] static QString defaultFileExplorer();
-    [[nodiscard]] QString fileExplorer() const;
-    void setFileExplorer(const QString& fileExplorer) const;
+    [[nodiscard]] static QStringList defaultFileExplorer();
+    [[nodiscard]] QStringList fileExplorer() const;
+    void setFileExplorer(const QStringList& fileExplorer) const;
 
-    [[nodiscard]] static QString defaultAudioSettings();
-    [[nodiscard]] QString audioSettings() const;
-    void setAudioSettings(const QString& audioSettings) const;
+    [[nodiscard]] static QStringList defaultAudioSettings();
+    [[nodiscard]] QStringList audioSettings() const;
+    void setAudioSettings(const QStringList& audioSettings) const;
+
+    [[nodiscard]] static QStringList defaultShell();
+    [[nodiscard]] QStringList shell() const;
+    void setShell(const QStringList& shell) const;
 
 private:
     explicit ConfigApps(Config* config);

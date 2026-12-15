@@ -1,3 +1,4 @@
+#include <qjsonarray.h>
 #include <qjsonobject.h>
 #include <qtemporarydir.h>
 #include <qtest.h>
@@ -31,34 +32,45 @@ private slots:
         QCOMPARE(apps.editor(), ConfigApps::defaultEditor());
         QCOMPARE(apps.fileExplorer(), ConfigApps::defaultFileExplorer());
         QCOMPARE(apps.audioSettings(), ConfigApps::defaultAudioSettings());
+        QCOMPARE(apps.shell(), ConfigApps::defaultShell());
     }
 
     void defaultValues() {
-        QCOMPARE(ConfigApps::defaultTerminal(), u"foot"_s);
-        QCOMPARE(ConfigApps::defaultBrowser(), u"firefox"_s);
-        QCOMPARE(ConfigApps::defaultEditor(), u"codium"_s);
-        QCOMPARE(ConfigApps::defaultFileExplorer(), u"thunar"_s);
-        QCOMPARE(ConfigApps::defaultAudioSettings(), u"pwvucontrol"_s);
+        QCOMPARE(ConfigApps::defaultTerminal(), (QStringList{ u"foot"_s }));
+        QCOMPARE(ConfigApps::defaultBrowser(), (QStringList{ u"firefox"_s }));
+        QCOMPARE(ConfigApps::defaultEditor(), (QStringList{ u"codium"_s }));
+        QCOMPARE(ConfigApps::defaultFileExplorer(), (QStringList{ u"thunar"_s }));
+        QCOMPARE(ConfigApps::defaultAudioSettings(), (QStringList{ u"pwvucontrol"_s }));
+        QCOMPARE(ConfigApps::defaultShell(), (QStringList{ u"fish"_s }));
     }
 
-    void readsConfiguredValues() {
+    void readsConfiguredArrays() {
         auto& config = Config::instance();
         writeFile(Config::configPath(), R"({"apps":{
-            "terminal":"kitty","browser":"zen","editor":"nvim",
-            "fileExplorer":"nautilus","audioSettings":"pavucontrol"}})");
+            "terminal":["kitty","-e"],"browser":["zen"],"editor":["nvim"],
+            "fileExplorer":["nautilus"],"audioSettings":["pavucontrol"],"shell":["zsh","-l"]}})");
         config.reload();
 
         const auto& apps = config.apps();
-        QCOMPARE(apps.terminal(), u"kitty"_s);
-        QCOMPARE(apps.browser(), u"zen"_s);
-        QCOMPARE(apps.editor(), u"nvim"_s);
-        QCOMPARE(apps.fileExplorer(), u"nautilus"_s);
-        QCOMPARE(apps.audioSettings(), u"pavucontrol"_s);
+        QCOMPARE(apps.terminal(), (QStringList{ u"kitty"_s, u"-e"_s }));
+        QCOMPARE(apps.browser(), (QStringList{ u"zen"_s }));
+        QCOMPARE(apps.editor(), (QStringList{ u"nvim"_s }));
+        QCOMPARE(apps.fileExplorer(), (QStringList{ u"nautilus"_s }));
+        QCOMPARE(apps.audioSettings(), (QStringList{ u"pavucontrol"_s }));
+        QCOMPARE(apps.shell(), (QStringList{ u"zsh"_s, u"-l"_s }));
     }
 
-    void emptyOrNonStringFallsBackToDefault() {
+    void stringIsReadAsOneElementList() {
         auto& config = Config::instance();
-        writeFile(Config::configPath(), R"({"apps":{"terminal":"","browser":42,"editor":null,"fileExplorer":{}}})");
+        writeFile(Config::configPath(), R"({"apps":{"terminal":"kitty"}})");
+        config.reload();
+        QCOMPARE(config.apps().terminal(), (QStringList{ u"kitty"_s }));
+    }
+
+    void emptyOrInvalidFallsBackToDefault() {
+        auto& config = Config::instance();
+        writeFile(Config::configPath(),
+            R"({"apps":{"terminal":"","browser":42,"editor":null,"fileExplorer":{},"audioSettings":[],"shell":[1,null]}})");
         config.reload();
 
         const auto& apps = config.apps();
@@ -66,6 +78,8 @@ private slots:
         QCOMPARE(apps.browser(), ConfigApps::defaultBrowser());
         QCOMPARE(apps.editor(), ConfigApps::defaultEditor());
         QCOMPARE(apps.fileExplorer(), ConfigApps::defaultFileExplorer());
+        QCOMPARE(apps.audioSettings(), ConfigApps::defaultAudioSettings());
+        QCOMPARE(apps.shell(), ConfigApps::defaultShell());
     }
 
     void settersUpdateAndPersist() {
@@ -73,24 +87,27 @@ private slots:
         config.reload();
         const auto& apps = config.apps();
 
-        apps.setTerminal(u"alacritty"_s);
-        apps.setBrowser(u"chromium"_s);
-        apps.setEditor(u"helix"_s);
-        apps.setFileExplorer(u"dolphin"_s);
-        apps.setAudioSettings(u"qpwgraph"_s);
+        apps.setTerminal({ u"alacritty"_s, u"-e"_s });
+        apps.setBrowser({ u"chromium"_s });
+        apps.setEditor({ u"helix"_s });
+        apps.setFileExplorer({ u"dolphin"_s });
+        apps.setAudioSettings({ u"qpwgraph"_s });
+        apps.setShell({ u"bash"_s, u"-l"_s });
 
-        QCOMPARE(apps.terminal(), u"alacritty"_s);
-        QCOMPARE(apps.browser(), u"chromium"_s);
-        QCOMPARE(apps.editor(), u"helix"_s);
-        QCOMPARE(apps.fileExplorer(), u"dolphin"_s);
-        QCOMPARE(apps.audioSettings(), u"qpwgraph"_s);
+        QCOMPARE(apps.terminal(), (QStringList{ u"alacritty"_s, u"-e"_s }));
+        QCOMPARE(apps.browser(), (QStringList{ u"chromium"_s }));
+        QCOMPARE(apps.editor(), (QStringList{ u"helix"_s }));
+        QCOMPARE(apps.fileExplorer(), (QStringList{ u"dolphin"_s }));
+        QCOMPARE(apps.audioSettings(), (QStringList{ u"qpwgraph"_s }));
+        QCOMPARE(apps.shell(), (QStringList{ u"bash"_s, u"-l"_s }));
 
         const auto written = writtenApps();
-        QCOMPARE(written[u"terminal"_s].toString(), u"alacritty"_s);
-        QCOMPARE(written[u"browser"_s].toString(), u"chromium"_s);
-        QCOMPARE(written[u"editor"_s].toString(), u"helix"_s);
-        QCOMPARE(written[u"fileExplorer"_s].toString(), u"dolphin"_s);
-        QCOMPARE(written[u"audioSettings"_s].toString(), u"qpwgraph"_s);
+        QCOMPARE(written[u"terminal"_s].toArray(), QJsonArray::fromStringList({ u"alacritty"_s, u"-e"_s }));
+        QCOMPARE(written[u"browser"_s].toArray(), QJsonArray::fromStringList({ u"chromium"_s }));
+        QCOMPARE(written[u"editor"_s].toArray(), QJsonArray::fromStringList({ u"helix"_s }));
+        QCOMPARE(written[u"fileExplorer"_s].toArray(), QJsonArray::fromStringList({ u"dolphin"_s }));
+        QCOMPARE(written[u"audioSettings"_s].toArray(), QJsonArray::fromStringList({ u"qpwgraph"_s }));
+        QCOMPARE(written[u"shell"_s].toArray(), QJsonArray::fromStringList({ u"bash"_s, u"-l"_s }));
     }
 
     void settersPreserveOtherKeys() {
@@ -98,17 +115,17 @@ private slots:
         writeFile(Config::configPath(), R"({"apps":{"browser":"zen"},"other":1})");
         config.reload();
 
-        config.apps().setTerminal(u"kitty"_s);
-        QCOMPARE(config.apps().browser(), u"zen"_s);
+        config.apps().setTerminal({ u"kitty"_s });
+        QCOMPARE(config.apps().browser(), (QStringList{ u"zen"_s }));
         QCOMPARE(config.value(u"other").toInt(), 1);
         QCOMPARE(writtenApps().value(u"browser"_s).toString(), u"zen"_s);
     }
 
     void settingEmptyRevertsToDefault() {
         const auto& apps = Config::instance().apps();
-        apps.setTerminal(u""_s);
+        apps.setTerminal({});
         QCOMPARE(apps.terminal(), ConfigApps::defaultTerminal());
-        QCOMPARE(writtenApps().value(u"terminal"_s).toString(), u""_s);
+        QVERIFY(writtenApps().value(u"terminal"_s).toArray().isEmpty());
     }
 };
 

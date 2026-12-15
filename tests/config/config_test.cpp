@@ -198,7 +198,7 @@ private slots:
         writeFile(Config::configPath(),
             R"({"apps":{"terminal":"kitty"},"paths":{"wallpapersDir":"/w"},"theme":{"postHook":"h"}})");
         config.reload();
-        QCOMPARE(config.apps().terminal(), u"kitty"_s);
+        QCOMPARE(config.apps().terminal(), (QStringList{ u"kitty"_s }));
         QCOMPARE(config.paths().wallpapersDir(), u"/w"_s);
         QCOMPARE(config.theme().postHook(), u"h"_s);
     }
