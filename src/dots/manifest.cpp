@@ -124,7 +124,7 @@ Entry parseEntry(const toml::node& node, const QString& where) {
 
 Component parseComponent(const toml::node& node, const QString& where) {
     const auto& table = requireTable(node, where);
-    checkKeys(table, { "name", "packages", "conflicts", "hooks", "entries" }, where);
+    checkKeys(table, { "name", "packages", "exec", "conflicts", "hooks", "entries" }, where);
     const auto* name = table.get("name");
     if (name == nullptr)
         fail<ManifestError>(u"Missing 'name' in %1"_s.arg(where));
@@ -133,6 +133,11 @@ Component parseComponent(const toml::node& node, const QString& where) {
     comp.name = readString(*name, where + u".name"_s);
     if (const auto* child = table.get("packages"))
         comp.packages = readStrings(*child, comp.name + u".packages"_s);
+    if (const auto* child = table.get("exec")) {
+        comp.exec = readStrings(*child, comp.name + u".exec"_s);
+        if (comp.exec.isEmpty())
+            fail<ManifestError>(u"'%1.exec' must not be empty"_s.arg(comp.name));
+    }
     if (const auto* child = table.get("conflicts"))
         comp.conflicts = readStrings(*child, comp.name + u".conflicts"_s);
     if (const auto* child = table.get("hooks"))
@@ -151,7 +156,7 @@ Component parseComponent(const toml::node& node, const QString& where) {
 
 Group parseGroup(const toml::node& node, const QString& where) {
     const auto& table = requireTable(node, where);
-    checkKeys(table, { "name", "label", "default", "min", "max", "members" }, where);
+    checkKeys(table, { "name", "label", "app", "default", "min", "max", "members" }, where);
     const auto* name = table.get("name");
     if (name == nullptr)
         fail<ManifestError>(u"Missing 'name' in %1"_s.arg(where));
@@ -160,6 +165,11 @@ Group parseGroup(const toml::node& node, const QString& where) {
     group.name = readString(*name, where + u".name"_s);
     if (const auto* child = table.get("label"))
         group.label = readString(*child, group.name + u".label"_s);
+    if (const auto* child = table.get("app")) {
+        group.app = readString(*child, group.name + u".app"_s);
+        if (group.app.isEmpty())
+            fail<ManifestError>(u"'%1.app' must not be empty"_s.arg(group.name));
+    }
     if (const auto* child = table.get("default")) {
         const auto defaults = readStrings(*child, group.name + u".default"_s);
         group.defaults = { defaults.cbegin(), defaults.cend() };
@@ -210,11 +220,19 @@ template <typename T, typename Parse> QList<T> parseTables(const toml::table& ro
 void validate(const Manifest& manifest) {
     QSet<QString> groupNames;
     QSet<QString> memberNames;
+    QSet<QString> apps;
     for (const auto& group : manifest.groups) {
         if (groupNames.contains(group.name))
             fail<ManifestError>(u"Duplicate group '%1'"_s.arg(group.name));
 
         groupNames << group.name;
+
+        if (!group.app.isEmpty()) {
+            if (apps.contains(group.app))
+                fail<ManifestError>(u"Duplicate app '%1'"_s.arg(group.app));
+
+            apps << group.app;
+        }
 
         for (const auto& member : group.members) {
             if (memberNames.contains(member.name))
@@ -230,6 +248,17 @@ void appendUnique(QStringList& list, const QStringList& more) {
         if (!list.contains(item))
             list << item;
     }
+}
+
+QList<const Component*> pickedWithExec(const Group& group, const Config& config) {
+    const auto it = config.groups.constFind(group.name);
+    const auto& picks = it == config.groups.cend() ? group.defaults : *it;
+    QList<const Component*> out;
+    for (const auto& member : group.members) {
+        if (picks.contains(member.name) && !member.exec.isEmpty())
+            out << &member;
+    }
+    return out;
 }
 
 bool isAurHelper(const Manifest& manifest, const QString& comp) {
@@ -290,6 +319,27 @@ QStringList Manifest::enabled(const Config& config) const {
             if (picks.contains(member.name))
                 out << member.name;
         }
+    }
+    return out;
+}
+
+QHash<QString, QStringList> Manifest::appDefaults(
+    const Config& config, const QHash<QString, QStringList>& current) const {
+    QHash<QString, QStringList> out;
+    for (const auto& group : groups) {
+        if (group.app.isEmpty())
+            continue;
+
+        const auto candidates = pickedWithExec(group, config);
+        if (candidates.isEmpty())
+            continue;
+
+        const auto it = current.constFind(group.app);
+        const auto stale = [&](const Component& member) {
+            return member.exec == *it && std::ranges::find(candidates, &member) == candidates.end();
+        };
+        if (it == current.cend() || std::ranges::any_of(group.members, stale))
+            out.insert(group.app, candidates.first()->exec);
     }
     return out;
 }

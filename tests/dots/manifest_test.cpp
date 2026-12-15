@@ -1,10 +1,13 @@
+#include <qhash.h>
 #include <qlist.h>
+#include <qset.h>
 #include <qstring.h>
 #include <qstringlist.h>
 #include <qtest.h>
 
 #include <tuple>
 
+#include "caelestia/dots/config.hpp"
 #include "caelestia/dots/manifest.hpp"
 
 using namespace caelestia::dots;
@@ -61,6 +64,38 @@ hooks.post_packages = ["echo zen"]
 
 QString withBody(const QString& body) {
     return u"version = 1\n"_s + body;
+}
+
+constexpr auto k_apps = R"(
+[[groups]]
+name = "browser"
+app = "browser"
+default = ["a"]
+[[groups.members]]
+name = "a"
+exec = ["ax"]
+[[groups.members]]
+name = "b"
+exec = ["bx", "--new"]
+[[groups.members]]
+name = "c"
+
+[[groups]]
+name = "plain"
+default = ["p"]
+[[groups.members]]
+name = "p"
+exec = ["px"]
+)";
+
+Manifest appManifest() {
+    return parseManifest(withBody(QString::fromUtf8(k_apps)));
+}
+
+Config picks(const QSet<QString>& browser) {
+    Config config;
+    config.groups.insert(u"browser"_s, browser);
+    return config;
 }
 
 } // namespace
@@ -213,6 +248,83 @@ private slots:
         const auto m = parseManifest(QString::fromUtf8(k_example));
         QCOMPARE(m.entriesFor({ u"firefox"_s }).size(), 1);
         QVERIFY(m.entriesFor({ u"zen"_s }).isEmpty());
+    }
+
+    void parsesExec() {
+        const auto m = parseManifest(
+            withBody(u"[[groups]]\nname = \"g\"\n[[groups.members]]\nname = \"a\"\nexec = [\"a\", \"-x\"]\n"
+                     "[[groups.members]]\nname = \"b\"\n"_s));
+        QCOMPARE(m.component(u"a"_s)->exec, (QStringList{ u"a"_s, u"-x"_s }));
+        QVERIFY(m.component(u"b"_s)->exec.isEmpty());
+    }
+
+    void rejectsEmptyExec() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError,
+            std::ignore =
+                parseManifest(withBody(u"[[groups]]\nname = \"g\"\n[[groups.members]]\nname = \"a\"\nexec = []\n"_s)));
+    }
+
+    void rejectsNonStringExec() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError,
+            std::ignore = parseManifest(
+                withBody(u"[[groups]]\nname = \"g\"\n[[groups.members]]\nname = \"a\"\nexec = \"a\"\n"_s)));
+    }
+
+    void parsesApp() {
+        const auto m = parseManifest(withBody(u"[[groups]]\nname = \"g\"\napp = \"terminal\"\n"_s));
+        QCOMPARE(m.group(u"g"_s)->app, u"terminal"_s);
+        QVERIFY(parseManifest(withBody(u"[[groups]]\nname = \"g\"\n"_s)).group(u"g"_s)->app.isEmpty());
+    }
+
+    void rejectsEmptyApp() {
+        QVERIFY_THROWS_EXCEPTION(
+            ManifestError, std::ignore = parseManifest(withBody(u"[[groups]]\nname = \"g\"\napp = \"\"\n"_s)));
+    }
+
+    void rejectsDuplicateApp() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError,
+            std::ignore = parseManifest(
+                withBody(u"[[groups]]\nname = \"g\"\napp = \"x\"\n[[groups]]\nname = \"h\"\napp = \"x\"\n"_s)));
+    }
+
+    void appDefaultsUnsetUsesFirstPickedExec() {
+        const auto m = appManifest();
+        const auto out = m.appDefaults(picks({ u"b"_s, u"c"_s }), {});
+        QCOMPARE(out.size(), 1);
+        QCOMPARE(out.value(u"browser"_s), (QStringList{ u"bx"_s, u"--new"_s }));
+    }
+
+    void appDefaultsKeepsPickedMember() {
+        const auto m = appManifest();
+        QVERIFY(m.appDefaults(picks({ u"a"_s, u"b"_s }), { { u"browser"_s, { u"bx"_s, u"--new"_s } } }).isEmpty());
+    }
+
+    void appDefaultsReplacesUnpickedMember() {
+        const auto m = appManifest();
+        const auto out = m.appDefaults(picks({ u"b"_s }), { { u"browser"_s, { u"ax"_s } } });
+        QCOMPARE(out.value(u"browser"_s), (QStringList{ u"bx"_s, u"--new"_s }));
+    }
+
+    void appDefaultsKeepsUnmanaged() {
+        const auto m = appManifest();
+        QVERIFY(m.appDefaults(picks({ u"a"_s }), { { u"browser"_s, { u"custom"_s } } }).isEmpty());
+    }
+
+    void appDefaultsNoPickedExec() {
+        const auto m = appManifest();
+        QVERIFY(m.appDefaults(picks({ u"c"_s }), {}).isEmpty());
+        QVERIFY(m.appDefaults(picks({}), { { u"browser"_s, { u"ax"_s } } }).isEmpty());
+    }
+
+    void appDefaultsIgnoresGroupWithoutApp() {
+        const auto m = appManifest();
+        QVERIFY(!m.appDefaults(picks({ u"a"_s }), {}).contains(u"plain"_s));
+        QCOMPARE(m.appDefaults(picks({ u"a"_s }), {}).size(), 1);
+    }
+
+    void appDefaultsFallsBackToGroupDefaults() {
+        const auto m = appManifest();
+        QCOMPARE(m.appDefaults(Config{}, {}).value(u"browser"_s), (QStringList{ u"ax"_s }));
     }
 };
 

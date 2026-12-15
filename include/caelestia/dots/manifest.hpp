@@ -1,5 +1,6 @@
 #pragma once
 
+#include <qhash.h>
 #include <qlist.h>
 #include <qset.h>
 #include <qstring.h>
@@ -37,6 +38,7 @@ struct Hooks {
 struct Component {
     QString name;
     QStringList packages;
+    QStringList exec;
     QList<Entry> entries;
     QStringList conflicts;
     Hooks hooks;
@@ -45,6 +47,7 @@ struct Component {
 struct Group {
     QString name;
     QString label;
+    QString app;
     QList<Component> members;
     QSet<QString> defaults;
     int min = 0;
@@ -67,6 +70,8 @@ struct Manifest {
     [[nodiscard]] const Group* group(const QString& name) const;
     [[nodiscard]] const Group* groupOf(const QString& comp) const;
     [[nodiscard]] QStringList enabled(const Config& config) const;
+    [[nodiscard]] QHash<QString, QStringList> appDefaults(
+        const Config& config, const QHash<QString, QStringList>& current) const;
     [[nodiscard]] QStringList packagesFor(const QStringList& enabled) const;
     [[nodiscard]] QStringList aurHelpersFor(const QStringList& enabled) const;
     [[nodiscard]] Hooks hooksFor(const QStringList& enabled) const;
