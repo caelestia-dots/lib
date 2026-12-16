@@ -5,7 +5,9 @@
 #include <qfileinfo.h>
 #include <qprocess.h>
 
+#include <filesystem>
 #include <stdexcept>
+#include <system_error>
 
 #include "util.hpp"
 
@@ -32,9 +34,10 @@ QString archive(const QStringList& members, const QString& to) {
     tar.write(members.join(QChar::Null).toUtf8());
     tar.closeWriteChannel();
     // tar exits 1 when a file changed while it was being read
-    if (!tar.waitForFinished(-1) || tar.exitStatus() != QProcess::NormalExit || tar.exitCode() > 1)
-        return QString::fromUtf8(tar.readAllStandardError()).trimmed();
-    return {};
+    if (tar.waitForFinished(-1) && tar.exitStatus() == QProcess::NormalExit && tar.exitCode() <= 1)
+        return {};
+    const auto output = QString::fromUtf8(tar.readAllStandardError()).trimmed();
+    return output.isEmpty() ? tar.errorString() : output;
 }
 
 } // namespace
@@ -59,7 +62,10 @@ void backupFiles(const QStringList& files, const QString& archivePath) {
         fail<std::runtime_error>(u"cannot back up to %1: %2"_s.arg(archivePath, error));
     }
 
-    if (!removePath(archivePath) || !QFile::rename(staging, archivePath))
+    std::error_code renameError;
+    std::filesystem::rename(
+        QFileInfo(staging).filesystemFilePath(), QFileInfo(archivePath).filesystemFilePath(), renameError);
+    if (renameError)
         fail<std::runtime_error>(u"cannot replace %1; new backup left at %2"_s.arg(archivePath, staging));
 }
 

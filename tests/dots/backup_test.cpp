@@ -133,6 +133,22 @@ private slots:
         QCOMPARE(readFile(archive), "old"_ba);
         QVERIFY(!QFileInfo::exists(archive + u".tmp"_s));
     }
+
+    void missingTarKeepsOldArchive() {
+        const QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto file = tmp.filePath(u"app/new.txt"_s);
+        writeFile(file, "new");
+        const auto archive = tmp.filePath(u"out.tar.zst"_s);
+        writeFile(archive, "old");
+        const auto path = qgetenv("PATH");
+        qputenv("PATH", tmp.path().toUtf8());
+
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, backupFiles({ file }, archive));
+
+        qputenv("PATH", path);
+        QCOMPARE(readFile(archive), "old"_ba);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestBackup)
