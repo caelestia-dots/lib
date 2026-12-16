@@ -274,6 +274,33 @@ private slots:
         QCOMPARE(resolved.groups.value(u"aur_helper"_s), (QSet<QString>{ u"paru"_s }));
     }
 
+    void resolveLeavesRemovedPickUnreplaced() {
+        const auto old = example();
+        const auto m =
+            parseManifest(u"version = 1\n[[groups]]\nname = \"aur_helper\"\ndefault = [\"yay\"]\nmin = 1\nmax = 1\n"
+                          "[[groups.members]]\nname = \"yay\"\n"_s);
+        const Generator g(m);
+        const auto config = withGroups({ { u"aur_helper"_s, { u"paru"_s } } });
+        const auto resolved = g.resolve(g.reconcile(old, config), config);
+        QVERIFY(resolved.groups.value(u"aur_helper"_s).isEmpty());
+        QVERIFY(!g.validate(resolved).ok());
+    }
+
+    void resolveSkipsNewDefaultConflictingWithPick() {
+        const auto old =
+            parseManifest(u"version = 1\n[[groups]]\nname = \"wm\"\n[[groups.members]]\nname = \"hyprland\"\n"_s);
+        const auto m = parseManifest(u"version = 1\n[[groups]]\nname = \"wm\"\ndefault = [\"niri\", \"sway\"]\n"
+                                     "[[groups.members]]\nname = \"hyprland\"\nconflicts = [\"sway\"]\n"
+                                     "[[groups.members]]\nname = \"niri\"\nconflicts = [\"hyprland\"]\n"
+                                     "[[groups.members]]\nname = \"sway\"\n"
+                                     "[[groups.members]]\nname = \"river\"\n"_s);
+        const Generator g(m);
+        const auto config = withGroups({ { u"wm"_s, { u"hyprland"_s } } });
+        const auto resolved = g.resolve(g.reconcile(old, config), config);
+        QCOMPARE(resolved.groups.value(u"wm"_s), (QSet<QString>{ u"hyprland"_s }));
+        QVERIFY(g.validate(resolved).ok());
+    }
+
     void resolveEmptyReconcileIsIdentity() {
         const auto m = example();
         const Generator g(m);

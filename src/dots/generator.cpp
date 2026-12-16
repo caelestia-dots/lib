@@ -13,6 +13,12 @@ namespace {
 
 using Qt::StringLiterals::operator""_s;
 
+bool conflictsWithEnabled(const Manifest& manifest, const Component& candidate, const Config& config) {
+    return std::ranges::any_of(manifest.enabled(config), [&](const QString& name) {
+        return candidate.conflicts.contains(name) || manifest.component(name)->conflicts.contains(candidate.name);
+    });
+}
+
 } // namespace
 
 Generator::Generator(const Manifest& manifest)
@@ -125,7 +131,8 @@ Config Generator::resolve(const Reconcile& reconcile, const Config& config) cons
         for (const auto& member : group->members) {
             if (group->max > 0 && picks->size() >= group->max)
                 break;
-            if (it.value().contains(member.name) && group->defaults.contains(member.name))
+            if (it.value().contains(member.name) && group->defaults.contains(member.name) &&
+                !conflictsWithEnabled(m_manifest, member, out))
                 picks->insert(member.name);
         }
     }
