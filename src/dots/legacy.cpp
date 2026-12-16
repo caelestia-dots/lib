@@ -122,6 +122,7 @@ State migrateState(const Install& install) {
     if (!helper.isEmpty())
         state.enabled << helper;
     state.enabled.sort();
+    state.enabled.removeDuplicates();
 
     return state;
 }

@@ -184,6 +184,10 @@ private slots:
         const legacy::Install enabledHelper{ .state = enabledJson, .source = {} };
         QCOMPARE(
             legacy::migrateConfig(enabledHelper, manifest).groups.value(u"aur_helper"_s), (QSet<QString>{ u"yay"_s }));
+
+        const QByteArray listedJson = R"({"aur_helper": "yay", "enabled_components": ["yay", "nvim"]})";
+        const legacy::Install listedHelper{ .state = listedJson, .source = {} };
+        QCOMPARE(legacy::migrateState(listedHelper).enabled, (QStringList{ u"nvim"_s, u"yay"_s }));
     }
 
     void skipsNonStringLegacyEntries() {
