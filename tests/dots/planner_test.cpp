@@ -82,6 +82,49 @@ src = "foot"
 dest = "$HOME/.config/foot"
 )";
 
+constexpr auto k_transitionManifest = R"(
+version = 1
+
+[[groups]]
+name = "extras"
+default = ["a", "b"]
+min = 0
+max = 2
+[[groups.members]]
+name = "a"
+hooks.pre_enable = ["pre a"]
+[[groups.members]]
+name = "b"
+hooks.pre_enable = ["pre b"]
+)";
+
+constexpr auto k_droppableManifest = R"(
+version = 1
+
+[[groups]]
+name = "extras"
+default = ["x", "y"]
+min = 0
+max = 2
+[[groups.members]]
+name = "x"
+hooks.pre_disable = ["old"]
+[[groups.members]]
+name = "y"
+)";
+
+constexpr auto k_keptManifest = R"(
+version = 1
+
+[[groups]]
+name = "extras"
+default = ["y"]
+min = 0
+max = 2
+[[groups.members]]
+name = "y"
+)";
+
 struct Clone {
     QTemporaryDir tmp;
     Source source;
@@ -617,6 +660,9 @@ private slots:
         QVERIFY(!plan.isEmpty());
 
         plan.place.clear();
+        QVERIFY(!plan.isEmpty());
+
+        plan.newlyEnabled.clear();
         QVERIFY(plan.isEmpty());
     }
 
@@ -742,6 +788,7 @@ private slots:
             state.deployedFiles.insert(change.dest, change.repoPath);
         }
         state.appliedRev = tip;
+        state.enabled = first.enabled;
 
         const auto second = plan(manifest, Config(), state, clone.source, tip, &backend);
 
@@ -843,6 +890,77 @@ private slots:
 
         plan.place << FileChange{ .repoPath = u"r"_s, .dest = u"d"_s };
         QVERIFY(!plan.isEmpty());
+    }
+
+    void firstPlanEnablesEverything() {
+        FixtureRepo repo;
+        const auto tip = repo.commit({ { u"manifest.toml"_s, k_transitionManifest } }, u"first"_s);
+        Clone clone(repo);
+        const auto manifest = parseManifest(QString::fromUtf8(k_transitionManifest));
+
+        const auto result = plan(manifest, Config(), State(), clone.source, tip, nullptr);
+
+        QCOMPARE(result.newlyEnabled, (QStringList{ u"a"_s, u"b"_s }));
+        QVERIFY(result.dropped.isEmpty());
+        QCOMPARE(result.transitions.preEnable, (QStringList{ u"pre a"_s, u"pre b"_s }));
+    }
+
+    void stillEnabledIsQuiet() {
+        FixtureRepo repo;
+        const auto tip = repo.commit({ { u"manifest.toml"_s, k_transitionManifest } }, u"first"_s);
+        Clone clone(repo);
+        const auto manifest = parseManifest(QString::fromUtf8(k_transitionManifest));
+        State state;
+        state.enabled = { u"a"_s, u"b"_s };
+
+        const auto result = plan(manifest, Config(), state, clone.source, tip, nullptr);
+
+        QVERIFY(result.newlyEnabled.isEmpty());
+        QVERIFY(result.dropped.isEmpty());
+        QCOMPARE(result.transitions, Transitions{});
+    }
+
+    void droppedUsesInstalledManifest() {
+        FixtureRepo repo;
+        const auto first = repo.commit({ { u"manifest.toml"_s, k_droppableManifest } }, u"first"_s);
+        const auto second = repo.commit({ { u"manifest.toml"_s, k_keptManifest } }, u"second"_s);
+        Clone clone(repo);
+        const auto manifest = parseManifest(QString::fromUtf8(k_keptManifest));
+        State state;
+        state.appliedRev = first;
+        state.enabled = { u"x"_s };
+
+        const auto result = plan(manifest, Config(), state, clone.source, second, nullptr);
+
+        QCOMPARE(result.dropped, QStringList{ u"x"_s });
+        QCOMPARE(result.transitions.preDisable, QStringList{ u"old"_s });
+    }
+
+    void missingInstalledRevHasNoDisableHooks() {
+        FixtureRepo repo;
+        const auto tip = repo.commit({ { u"manifest.toml"_s, k_keptManifest } }, u"first"_s);
+        Clone clone(repo);
+        const auto manifest = parseManifest(QString::fromUtf8(k_keptManifest));
+        State state;
+        state.appliedRev = QString(40, u'1');
+        state.enabled = { u"x"_s };
+
+        Plan result;
+        QVERIFY_THROWS_NO_EXCEPTION(result = plan(manifest, Config(), state, clone.source, tip, nullptr));
+
+        QCOMPARE(result.dropped, QStringList{ u"x"_s });
+        QVERIFY(result.transitions.preDisable.isEmpty());
+        QVERIFY(result.transitions.postDisable.isEmpty());
+    }
+
+    void componentChangeIsNotEmpty() {
+        Plan added;
+        added.newlyEnabled << u"a"_s;
+        QVERIFY(!added.isEmpty());
+
+        Plan removed;
+        removed.dropped << u"a"_s;
+        QVERIFY(!removed.isEmpty());
     }
 };
 

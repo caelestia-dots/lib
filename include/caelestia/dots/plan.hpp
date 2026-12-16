@@ -31,6 +31,9 @@ struct Plan {
     QStringList untracked;
     QList<FileChange> remap;
     Hooks hooks;
+    QStringList newlyEnabled;
+    QStringList dropped;
+    Transitions transitions;
     bool packagesSupported = false;
     QStringList warnings;
 

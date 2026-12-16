@@ -166,7 +166,9 @@ private slots:
         Env env;
         const auto tip = env.repo.commit({ { u"manifest.toml"_s, QByteArray(k_v1) } }, u"first"_s);
         env.cloneNow();
-        env.applied(tip);
+        auto state = env.applied(tip);
+        state.enabled = { u"vim"_s };
+        saveState(state, env.statePath());
 
         const auto future = env.check(env.defaults(k_v1));
         QTRY_VERIFY(future.isFinished());

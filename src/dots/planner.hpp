@@ -5,6 +5,8 @@
 #include <qstring.h>
 #include <qstringlist.h>
 
+#include <optional>
+
 #include "caelestia/dots/manifest.hpp"
 #include "caelestia/dots/plan.hpp"
 #include "caelestia/dots/source.hpp"
@@ -12,6 +14,8 @@
 #include "caelestia/packages/packages.hpp"
 
 namespace caelestia::dots {
+
+[[nodiscard]] std::optional<Manifest> manifestAt(const Source& source, const QString& rev);
 
 struct PackagePlan {
     QStringList aurHelpersToInstall;

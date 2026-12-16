@@ -7,21 +7,12 @@
 
 #include "caelestia/dots/manifest.hpp"
 #include "lock.hpp"
+#include "planner.hpp"
 #include "util.hpp"
 
 namespace caelestia::dots {
 
 namespace {
-
-std::optional<Manifest> manifestAt(const Source& source, const QString& rev) {
-    try {
-        return parseManifest(source.textAt(rev, k_manifestFile.toString()));
-    } catch (const SourceError&) {
-        return std::nullopt;
-    } catch (const ManifestError&) {
-        return std::nullopt;
-    }
-}
 
 CheckResult check(
     const Config& config, const packages::Backend* backend, const QString& cloneDir, const QString& statePath) {

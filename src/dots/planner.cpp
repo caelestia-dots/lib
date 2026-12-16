@@ -200,9 +200,20 @@ private:
 
 } // namespace
 
+std::optional<Manifest> manifestAt(const Source& source, const QString& rev) {
+    try {
+        return parseManifest(source.textAt(rev, k_manifestFile.toString()));
+    } catch (const SourceError&) {
+        return std::nullopt;
+    } catch (const ManifestError&) {
+        return std::nullopt;
+    }
+}
+
 bool Plan::isEmpty() const {
     return aurHelpersToInstall.isEmpty() && packagesToInstall.isEmpty() && packagesToRemove.isEmpty() &&
-           place.isEmpty() && conflicts.isEmpty() && deletedChanged.isEmpty() && deletes.isEmpty();
+           place.isEmpty() && conflicts.isEmpty() && deletedChanged.isEmpty() && deletes.isEmpty() &&
+           newlyEnabled.isEmpty() && dropped.isEmpty();
 }
 
 PackagePlan planPackages(const Manifest& manifest, const QStringList& enabled, const State& state,
@@ -297,7 +308,33 @@ Plan plan(const Manifest& manifest, const Config& config, const State& state, So
     const auto pkg = planPackages(manifest, enabled, state, source.dir(), backend);
     const auto files = planFiles(source, state.appliedRev, revision, manifest.entriesFor(enabled), state.deployedFiles);
 
+    auto previous = state.enabled;
+    previous.sort();
+    auto current = enabled;
+    current.sort();
+
     Plan result;
+    for (const auto& name : std::as_const(current)) {
+        if (!previous.contains(name))
+            result.newlyEnabled << name;
+    }
+    for (const auto& name : std::as_const(previous)) {
+        if (!current.contains(name))
+            result.dropped << name;
+    }
+    const auto enable = manifest.transitionsFor(result.newlyEnabled);
+    result.transitions.preEnable = enable.preEnable;
+    result.transitions.postEnable = enable.postEnable;
+    if (!result.dropped.isEmpty()) {
+        const auto installed =
+            state.appliedRev == revision ? std::optional(manifest) : manifestAt(source, state.appliedRev);
+        if (installed) {
+            const auto disable = installed->transitionsFor(result.dropped);
+            result.transitions.preDisable = disable.preDisable;
+            result.transitions.postDisable = disable.postDisable;
+        }
+    }
+
     result.revision = revision;
     result.enabled = enabled;
     result.aurHelpersToInstall = pkg.aurHelpersToInstall;
