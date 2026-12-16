@@ -75,14 +75,26 @@ void Applier::start() {
     }
 
     const bool install = m_phase == Phase::Install;
+    const bool edit = m_phase == Phase::Edit;
     const auto& hooks = m_plan.hooks;
     const auto phaseName = install ? u"install"_s : u"update"_s;
+    const auto phaseCommands = [&](const QStringList& installCommands, const QStringList& updateCommands) {
+        if (edit)
+            return QStringList{};
+        return install ? installCommands : updateCommands;
+    };
     m_steps = {
         [this] {
             checkout();
         },
-        [this, phaseName, commands = install ? hooks.preInstall : hooks.preUpdate] {
+        [this, phaseName, commands = phaseCommands(hooks.preInstall, hooks.preUpdate)] {
             runHooks(u"Running pre-%1 hooks"_s.arg(phaseName), commands);
+        },
+        [this] {
+            runHooks(u"Running pre-disable hooks"_s, m_plan.transitions.preDisable);
+        },
+        [this] {
+            runHooks(u"Running pre-enable hooks"_s, m_plan.transitions.preEnable);
         },
         [this] {
             runHooks(u"Running pre-packages hooks"_s, m_plan.hooks.prePackages);
@@ -115,9 +127,15 @@ void Applier::start() {
             runHooks(u"Running post-files hooks"_s, m_plan.hooks.postFiles);
         },
         [this] {
+            runHooks(u"Running post-disable hooks"_s, m_plan.transitions.postDisable);
+        },
+        [this] {
+            runHooks(u"Running post-enable hooks"_s, m_plan.transitions.postEnable);
+        },
+        [this] {
             recordRevision();
         },
-        [this, phaseName, commands = install ? hooks.postInstall : hooks.postUpdate] {
+        [this, phaseName, commands = phaseCommands(hooks.postInstall, hooks.postUpdate)] {
             runHooks(u"Running post-%1 hooks"_s.arg(phaseName), commands);
         },
     };

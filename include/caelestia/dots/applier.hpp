@@ -28,6 +28,7 @@ public:
     enum class Phase : quint8 {
         Install,
         Update,
+        Edit,
     };
 
     Applier(Plan plan, std::shared_ptr<Source> source, State state, packages::Backend* backend, packages::Mode mode,

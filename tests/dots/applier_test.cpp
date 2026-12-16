@@ -238,6 +238,10 @@ private slots:
         plan.packagesToRemove = { u"old"_s };
         plan.place = { change(u"a.txt"_s, env.dest(u"a"_s)) };
         plan.hooks.preInstall = { env.hook(u"pre-install"_s) };
+        plan.transitions.preDisable = { env.hook(u"pre-disable"_s) };
+        plan.transitions.preEnable = { env.hook(u"pre-enable"_s) };
+        plan.transitions.postDisable = { env.hook(u"post-disable"_s) };
+        plan.transitions.postEnable = { env.hook(u"post-enable"_s) };
         plan.hooks.prePackages = { env.hook(u"pre-packages"_s) };
         plan.hooks.postPackages = { env.hook(u"post-packages"_s) };
         plan.hooks.preFiles = { env.hook(u"pre-files"_s) };
@@ -252,6 +256,8 @@ private slots:
         QVERIFY(run.ok());
         const QStringList expected{
             u"Running pre-install hooks"_s,
+            u"Running pre-disable hooks"_s,
+            u"Running pre-enable hooks"_s,
             u"Running pre-packages hooks"_s,
             u"Installing packages"_s,
             u"Removing packages"_s,
@@ -259,15 +265,21 @@ private slots:
             u"Running pre-files hooks"_s,
             u"Installing configs"_s,
             u"Running post-files hooks"_s,
+            u"Running post-disable hooks"_s,
+            u"Running post-enable hooks"_s,
             u"Running post-install hooks"_s,
         };
         QCOMPARE(run.titles, expected);
         const QStringList hooks{
             u"pre-install"_s,
+            u"pre-disable"_s,
+            u"pre-enable"_s,
             u"pre-packages"_s,
             u"post-packages"_s,
             u"pre-files"_s,
             u"post-files"_s,
+            u"post-disable"_s,
+            u"post-enable"_s,
             u"post-install"_s,
         };
         QCOMPARE(env.logged(), hooks);
@@ -290,6 +302,24 @@ private slots:
         const QStringList titles{ u"Running pre-update hooks"_s, u"Running post-update hooks"_s };
         QCOMPARE(run.titles, titles);
         const QStringList hooks{ u"pre-update"_s, u"post-update"_s };
+        QCOMPARE(env.logged(), hooks);
+    }
+
+    void editPhaseSkipsCommandHooks() {
+        const Env env;
+        auto plan = env.plan();
+        plan.hooks.preInstall = { env.hook(u"pre-install"_s) };
+        plan.hooks.preUpdate = { env.hook(u"pre-update"_s) };
+        plan.hooks.postInstall = { env.hook(u"post-install"_s) };
+        plan.hooks.postUpdate = { env.hook(u"post-update"_s) };
+        plan.hooks.prePackages = { env.hook(u"pre-packages"_s) };
+        plan.transitions.preEnable = { env.hook(u"pre-enable"_s) };
+
+        Run run(env, plan, nullptr, {}, Applier::Phase::Edit);
+        QVERIFY(run.go());
+
+        QVERIFY(run.ok());
+        const QStringList hooks{ u"pre-enable"_s, u"pre-packages"_s };
         QCOMPARE(env.logged(), hooks);
     }
 
