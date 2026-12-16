@@ -215,6 +215,21 @@ class TestApplier : public QObject {
 
 private slots:
 
+    void recordsEnabled() {
+        const Env env;
+        FakeBackend backend;
+        auto plan = env.plan();
+        plan.enabled = { u"b"_s, u"a"_s };
+
+        Run run(env, plan, &backend);
+        QVERIFY(run.go());
+
+        QVERIFY(run.ok());
+        const QStringList expected{ u"a"_s, u"b"_s };
+        QCOMPARE(run.applier.state().enabled, expected);
+        QCOMPARE(loadState(env.statePath).enabled, expected);
+    }
+
     void runsStepsInOrder() {
         const Env env;
         FakeBackend backend;

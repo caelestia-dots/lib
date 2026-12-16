@@ -92,6 +92,15 @@ State parseState(const QByteArray& json) {
     for (auto it = files.begin(); it != files.end(); ++it)
         state.deployedFiles.insert(it.key(), readString(it.value(), u"deployedFiles.%1"_s.arg(it.key())));
 
+    const auto enabled = root[u"enabled"_s];
+    if (!enabled.isUndefined()) {
+        if (!enabled.isArray())
+            fail<StateError>(u"'enabled' must be an array"_s);
+        const auto names = enabled.toArray();
+        for (const auto& name : names)
+            state.enabled << readString(name, u"enabled"_s);
+    }
+
     return state;
 }
 
@@ -113,11 +122,16 @@ QByteArray serializeState(const State& state) {
     for (auto it = state.deployedFiles.cbegin(); it != state.deployedFiles.cend(); ++it)
         files.insert(it.key(), it.value());
 
+    QJsonArray enabled;
+    for (const auto& name : state.enabled)
+        enabled << name;
+
     const QJsonObject root{
         { u"version"_s, state.version },
         { u"appliedRev"_s, state.appliedRev },
         { u"packages"_s, pkgs },
         { u"deployedFiles"_s, files },
+        { u"enabled"_s, enabled },
     };
     return QJsonDocument(root).toJson(QJsonDocument::Indented);
 }

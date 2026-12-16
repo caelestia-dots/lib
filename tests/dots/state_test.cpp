@@ -94,6 +94,13 @@ private slots:
         QCOMPARE(parseState(serializeState(s)), s);
     }
 
+    void enabledRoundTrips() {
+        const State s{ .enabled = { u"a"_s, u"b"_s } };
+        QCOMPARE(parseState(serializeState(s)).enabled, (QStringList{ u"a"_s, u"b"_s }));
+    }
+
+    void missingEnabledIsEmpty() { QVERIFY(parseState(R"({"version": 1})").enabled.isEmpty()); }
+
     void missingAndMalformedAreDefault() {
         const QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -163,6 +170,7 @@ private slots:
         QCOMPARE(state.packages.value(u"awk"_s), (QList<Package>{ named(u"gawk"_s) }));
         QCOMPARE(state.packages.value(u"local:p/x"_s), (QList<Package>{ named(u"x"_s) }));
         QCOMPARE(state.deployedFiles.value(u"/abs/dest"_s), u"rel/src"_s);
+        QCOMPARE(state.enabled, (QStringList{ u"discord"_s, u"firefox"_s, u"nvim"_s, u"yay"_s }));
     }
 
     void aurHelperDefaultsToParuAndIgnoresEnabledHelper() {

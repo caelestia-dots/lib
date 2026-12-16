@@ -4,6 +4,7 @@
 #include <qhash.h>
 #include <qlist.h>
 #include <qstring.h>
+#include <qstringlist.h>
 
 #include <stdexcept>
 
@@ -16,6 +17,7 @@ struct State {
     QString appliedRev;
     QHash<QString, QList<packages::Package>> packages;
     QHash<QString, QString> deployedFiles;
+    QStringList enabled;
 
     bool operator==(const State&) const = default;
 };

@@ -113,6 +113,16 @@ State migrateState(const Install& install) {
             state.deployedFiles.insert(it.key(), it.value().toString());
     }
 
+    const auto enabled = root.value(u"enabled_components").toArray();
+    for (const auto& name : enabled) {
+        if (name.isString())
+            state.enabled << name.toString();
+    }
+    const auto helper = root.value(u"aur_helper").toString();
+    if (!helper.isEmpty())
+        state.enabled << helper;
+    state.enabled.sort();
+
     return state;
 }
 

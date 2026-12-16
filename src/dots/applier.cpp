@@ -467,6 +467,8 @@ void Applier::updateBookkeeping() {
 
 void Applier::recordRevision() {
     m_state.appliedRev = m_plan.revision;
+    m_state.enabled = m_plan.enabled;
+    m_state.enabled.sort();
     save();
 }
 
