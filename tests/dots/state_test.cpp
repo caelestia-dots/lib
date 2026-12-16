@@ -90,12 +90,14 @@ private slots:
             .appliedRev = u"abc123"_s,
             .packages = { { u"awk"_s, { Package{ .name = u"gawk"_s, .version = u"5"_s, .source = u"core"_s } } } },
             .deployedFiles = { { u"/a"_s, u"b"_s } },
+            .enabled = { u"a"_s },
         };
         QCOMPARE(parseState(serializeState(s)), s);
     }
 
     void enabledRoundTrips() {
-        const State s{ .enabled = { u"a"_s, u"b"_s } };
+        State s;
+        s.enabled = { u"a"_s, u"b"_s };
         QCOMPARE(parseState(serializeState(s)).enabled, (QStringList{ u"a"_s, u"b"_s }));
     }
 
