@@ -6,8 +6,6 @@
 #include <qtemporarydir.h>
 #include <qtest.h>
 
-#include <sys/stat.h>
-
 #include <stdexcept>
 
 #include "caelestia/dots/backup.hpp"
@@ -38,6 +36,12 @@ void extract(const QString& archive, const QString& into) {
     QCOMPARE(tar.exitCode(), 0);
 }
 
+qsizetype memberCount(const QString& archive) {
+    QProcess tar;
+    tar.start(u"tar"_s, { u"-tf"_s, archive });
+    return tar.waitForFinished() && tar.exitCode() == 0 ? tar.readAllStandardOutput().trimmed().count('\n') + 1 : -1;
+}
+
 } // namespace
 
 class TestBackup : public QObject {
@@ -45,50 +49,89 @@ class TestBackup : public QObject {
 
 private slots:
 
-    void backupReplacesExisting() {
+    void archivesListedFiles() {
         const QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        const auto dir = tmp.filePath(u"cfg"_s);
-        const auto backup = configBackupPath(dir);
-        QCOMPARE(backup, dir + u".bak.tar.zst"_s);
-        writeFile(dir + u"/app/new.txt"_s, "new");
-        QVERIFY(QFile::link(u"/nonexistent/target"_s, dir + u"/link"_s));
-        writeFile(backup, "old");
+        const auto first = tmp.filePath(u"a/one.txt"_s);
+        const auto second = tmp.filePath(u"b/c/two.txt"_s);
+        writeFile(first, "one");
+        writeFile(second, "two");
+        const auto archive = tmp.filePath(u"out.tar.zst"_s);
 
-        backupConfigDir(dir);
+        backupFiles({ first, second }, archive);
 
-        const auto out = tmp.filePath(u"out"_s);
-        extract(backup, out);
-        QCOMPARE(readFile(out + u"/cfg/app/new.txt"_s), "new"_ba);
-        QCOMPARE(QFileInfo(out + u"/cfg/link"_s).symLinkTarget(), u"/nonexistent/target"_s);
+        const auto root = tmp.filePath(u"root"_s);
+        extract(archive, root);
+        QCOMPARE(readFile(root + first), "one"_ba);
+        QCOMPARE(readFile(root + second), "two"_ba);
     }
 
-    void backupSkipsSockets() {
+    void skipsMissingFiles() {
         const QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        const auto dir = tmp.filePath(u"cfg"_s);
-        writeFile(dir + u"/file.txt"_s, "data");
-        QCOMPARE(::mknod(QFile::encodeName(dir + u"/sock"_s).constData(), S_IFSOCK | 0600, 0), 0);
+        const auto present = tmp.filePath(u"present.txt"_s);
+        writeFile(present, "data");
+        const auto archive = tmp.filePath(u"out.tar.zst"_s);
 
-        backupConfigDir(dir);
+        backupFiles({ tmp.filePath(u"missing.txt"_s), present }, archive);
 
-        const auto out = tmp.filePath(u"out"_s);
-        extract(configBackupPath(dir), out);
-        QCOMPARE(readFile(out + u"/cfg/file.txt"_s), "data"_ba);
+        const auto root = tmp.filePath(u"root"_s);
+        extract(archive, root);
+        QCOMPARE(readFile(root + present), "data"_ba);
+        QCOMPARE(memberCount(archive), 1);
     }
 
-    void failedBackupKeepsOldBackup() {
+    void nothingExistingWritesNothing() {
         const QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        const auto dir = tmp.filePath(u"missing"_s);
-        const auto backup = configBackupPath(dir);
-        writeFile(backup, "old");
+        const auto archive = tmp.filePath(u"out.tar.zst"_s);
 
-        QVERIFY_THROWS_EXCEPTION(std::runtime_error, backupConfigDir(dir));
+        backupFiles({ tmp.filePath(u"missing.txt"_s) }, archive);
 
-        QCOMPARE(readFile(backup), "old"_ba);
-        QCOMPARE(QDir(tmp.path()).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
-            QStringList{ u"missing.bak.tar.zst"_s });
+        QVERIFY(!QFileInfo::exists(archive));
+    }
+
+    void nothingExistingKeepsOldArchive() {
+        const QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto archive = tmp.filePath(u"out.tar.zst"_s);
+        writeFile(archive, "old");
+
+        backupFiles({ tmp.filePath(u"missing.txt"_s) }, archive);
+
+        QCOMPARE(readFile(archive), "old"_ba);
+    }
+
+    void replacesExistingArchive() {
+        const QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto file = tmp.filePath(u"app/new.txt"_s);
+        writeFile(file, "new");
+        const auto archive = tmp.filePath(u"out.tar.zst"_s);
+        writeFile(archive, "old");
+
+        backupFiles({ file }, archive);
+
+        const auto root = tmp.filePath(u"root"_s);
+        extract(archive, root);
+        QCOMPARE(readFile(root + file), "new"_ba);
+    }
+
+    void failedBackupKeepsOldArchive() {
+        const QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto file = tmp.filePath(u"unreadable.txt"_s);
+        writeFile(file, "data");
+        QVERIFY(QFile::setPermissions(file, QFileDevice::WriteOwner));
+        if (QFile(file).isReadable())
+            QSKIP("permissions are not enforced for this user");
+        const auto archive = tmp.filePath(u"out.tar.zst"_s);
+        writeFile(archive, "old");
+
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, backupFiles({ file }, archive));
+
+        QCOMPARE(readFile(archive), "old"_ba);
+        QVERIFY(!QFileInfo::exists(archive + u".tmp"_s));
     }
 };
 
