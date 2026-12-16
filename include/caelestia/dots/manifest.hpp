@@ -35,6 +35,16 @@ struct Hooks {
     bool operator==(const Hooks&) const = default;
 };
 
+struct Transitions {
+    QStringList preEnable;
+    QStringList postEnable;
+    QStringList preDisable;
+    QStringList postDisable;
+
+    Transitions& operator+=(const Transitions& other);
+    bool operator==(const Transitions&) const = default;
+};
+
 struct Component {
     QString name;
     QStringList packages;
@@ -42,6 +52,7 @@ struct Component {
     QList<Entry> entries;
     QStringList conflicts;
     Hooks hooks;
+    Transitions transitions;
 };
 
 struct Group {
@@ -75,6 +86,7 @@ struct Manifest {
     [[nodiscard]] QStringList packagesFor(const QStringList& enabled) const;
     [[nodiscard]] QStringList aurHelpersFor(const QStringList& enabled) const;
     [[nodiscard]] Hooks hooksFor(const QStringList& enabled) const;
+    [[nodiscard]] Transitions transitionsFor(const QStringList& names) const;
     [[nodiscard]] QList<Entry> entriesFor(const QStringList& enabled) const;
 };
 

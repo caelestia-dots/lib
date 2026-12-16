@@ -33,13 +33,22 @@ constexpr std::initializer_list<std::string_view> k_hookKeys = {
     "post_files",
 };
 
+constexpr std::initializer_list<std::string_view> k_transitionKeys = {
+    "pre_enable",
+    "post_enable",
+    "pre_disable",
+    "post_disable",
+};
+
 QString toQString(std::string_view str) {
     return QString::fromUtf8(str.data(), static_cast<qsizetype>(str.size()));
 }
 
-void checkKeys(const toml::table& table, std::initializer_list<std::string_view> allowed, const QString& where) {
+void checkKeys(const toml::table& table, std::initializer_list<std::string_view> allowed, const QString& where,
+    std::initializer_list<std::string_view> extra = {}) {
     for (const auto& [key, value] : table) {
-        if (std::ranges::find(allowed, key.str()) == allowed.end())
+        if (std::ranges::find(allowed, key.str()) == allowed.end() &&
+            std::ranges::find(extra, key.str()) == extra.end())
             fail<ManifestError>(u"Unknown key '%1' in %2"_s.arg(toQString(key.str()), where));
     }
 }
@@ -94,13 +103,31 @@ QStringList Hooks::* hookMember(std::string_view key) {
     return &Hooks::postFiles;
 }
 
-Hooks parseHooks(const toml::node& node, const QString& where) {
+QStringList Transitions::* transitionMember(std::string_view key) {
+    if (key == "pre_enable")
+        return &Transitions::preEnable;
+    if (key == "post_enable")
+        return &Transitions::postEnable;
+    if (key == "pre_disable")
+        return &Transitions::preDisable;
+    if (key == "post_disable")
+        return &Transitions::postDisable;
+    return nullptr;
+}
+
+Hooks parseHooks(const toml::node& node, const QString& where, Transitions* transitions = nullptr) {
     const auto& table = requireTable(node, where);
-    checkKeys(table, k_hookKeys, where);
+    checkKeys(table, k_hookKeys, where,
+        transitions != nullptr ? k_transitionKeys : std::initializer_list<std::string_view>{});
 
     Hooks hooks;
-    for (const auto& [key, value] : table)
-        hooks.*hookMember(key.str()) = readStrings(value, where + u"."_s + toQString(key.str()));
+    for (const auto& [key, value] : table) {
+        auto list = readStrings(value, where + u"."_s + toQString(key.str()));
+        if (const auto member = transitions != nullptr ? transitionMember(key.str()) : nullptr)
+            transitions->*member = std::move(list);
+        else
+            hooks.*hookMember(key.str()) = std::move(list);
+    }
     return hooks;
 }
 
@@ -141,7 +168,7 @@ Component parseComponent(const toml::node& node, const QString& where) {
     if (const auto* child = table.get("conflicts"))
         comp.conflicts = readStrings(*child, comp.name + u".conflicts"_s);
     if (const auto* child = table.get("hooks"))
-        comp.hooks = parseHooks(*child, comp.name + u".hooks"_s);
+        comp.hooks = parseHooks(*child, comp.name + u".hooks"_s, &comp.transitions);
     if (const auto* child = table.get("entries")) {
         const auto* array = child->as_array();
         if (array == nullptr)
@@ -280,6 +307,14 @@ Hooks& Hooks::operator+=(const Hooks& other) {
     return *this;
 }
 
+Transitions& Transitions::operator+=(const Transitions& other) {
+    preEnable += other.preEnable;
+    postEnable += other.postEnable;
+    preDisable += other.preDisable;
+    postDisable += other.postDisable;
+    return *this;
+}
+
 QList<const Component*> Manifest::components() const {
     QList<const Component*> out;
     for (const auto& group : groups) {
@@ -371,6 +406,16 @@ Hooks Manifest::hooksFor(const QStringList& enabled) const {
     for (const auto* comp : all) {
         if (enabled.contains(comp->name))
             out += comp->hooks;
+    }
+    return out;
+}
+
+Transitions Manifest::transitionsFor(const QStringList& names) const {
+    const auto all = components();
+    Transitions out;
+    for (const auto* comp : all) {
+        if (names.contains(comp->name))
+            out += comp->transitions;
     }
     return out;
 }

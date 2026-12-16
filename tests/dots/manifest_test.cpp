@@ -244,6 +244,31 @@ private slots:
         QCOMPARE(hooks.postPackages, (QStringList{ u"bash $CAELESTIA_DOTS/firefox/init_firefox.sh"_s, u"echo zen"_s }));
     }
 
+    void parsesComponentTransitions() {
+        const auto m = parseManifest(withBody(u"[[groups]]\nname = \"g\"\n[[groups.members]]\nname = \"a\"\n"
+                                              "hooks.pre_enable = [\"a\"]\nhooks.post_disable = [\"b\"]\n"
+                                              "hooks.post_files = [\"c\"]\n"_s));
+        const auto* comp = m.component(u"a"_s);
+        QCOMPARE(comp->transitions.preEnable, (QStringList{ u"a"_s }));
+        QCOMPARE(comp->transitions.postDisable, (QStringList{ u"b"_s }));
+        QVERIFY(comp->transitions.postEnable.isEmpty());
+        QCOMPARE(comp->hooks.postFiles, (QStringList{ u"c"_s }));
+    }
+
+    void rejectsTopLevelTransition() {
+        QVERIFY_THROWS_EXCEPTION(ManifestError, std::ignore = parseManifest(withBody(u"[hooks]\npre_enable = []\n"_s)));
+    }
+
+    void transitionsForFollowsManifestOrder() {
+        const auto m = parseManifest(withBody(u"[[groups]]\nname = \"g\"\n"
+                                              "[[groups.members]]\nname = \"a\"\nhooks.pre_enable = [\"a\"]\n"
+                                              "[[groups.members]]\nname = \"b\"\nhooks.pre_enable = [\"b\"]\n"
+                                              "[[groups.members]]\nname = \"c\"\nhooks.pre_enable = [\"c\"]\n"_s));
+        const auto t = m.transitionsFor({ u"c"_s, u"a"_s });
+        QCOMPARE(t.preEnable, (QStringList{ u"a"_s, u"c"_s }));
+        QVERIFY(t.postEnable.isEmpty());
+    }
+
     void entriesForListsEnabledOnly() {
         const auto m = parseManifest(QString::fromUtf8(k_example));
         QCOMPARE(m.entriesFor({ u"firefox"_s }).size(), 1);
