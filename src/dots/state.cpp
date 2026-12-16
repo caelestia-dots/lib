@@ -47,7 +47,8 @@ QList<Package> parsePackageList(const QString& key, const QJsonValue& value) {
 
         const auto object = item.toObject();
         const auto field = [&](const QString& name) {
-            return object.contains(name) ? readString(object[name], u"packages.%1.%2"_s.arg(key, name)) : QString();
+            const auto value = object.value(name);
+            return value.isUndefined() ? QString() : readString(value, u"packages.%1.%2"_s.arg(key, name));
         };
         list << Package{ .name = field(u"name"_s), .version = field(u"version"_s), .source = field(u"source"_s) };
     }
@@ -75,25 +76,23 @@ State parseState(const QByteArray& json) {
     const auto root = doc.object();
     State state;
 
-    if (root.contains(u"version"_s)) {
-        const auto version = root[u"version"_s];
+    if (const auto version = root.value(u"version"); !version.isUndefined()) {
         if (!version.isDouble() || std::islessgreater(version.toDouble(), static_cast<double>(version.toInt())))
             fail<StateError>(u"'version' must be an integer"_s);
         state.version = version.toInt();
     }
-    if (root.contains(u"appliedRev"_s))
-        state.appliedRev = readString(root[u"appliedRev"_s], u"appliedRev"_s);
+    if (const auto appliedRev = root.value(u"appliedRev"); !appliedRev.isUndefined())
+        state.appliedRev = readString(appliedRev, u"appliedRev"_s);
 
-    const auto pkgs = readObject(root[u"packages"_s], u"packages"_s);
+    const auto pkgs = readObject(root.value(u"packages"), u"packages"_s);
     for (auto it = pkgs.begin(); it != pkgs.end(); ++it)
         state.packages.insert(it.key(), parsePackageList(it.key(), it.value()));
 
-    const auto files = readObject(root[u"deployedFiles"_s], u"deployedFiles"_s);
+    const auto files = readObject(root.value(u"deployedFiles"), u"deployedFiles"_s);
     for (auto it = files.begin(); it != files.end(); ++it)
         state.deployedFiles.insert(it.key(), readString(it.value(), u"deployedFiles.%1"_s.arg(it.key())));
 
-    const auto enabled = root[u"enabled"_s];
-    if (!enabled.isUndefined()) {
+    if (const auto enabled = root.value(u"enabled"); !enabled.isUndefined()) {
         if (!enabled.isArray())
             fail<StateError>(u"'enabled' must be an array"_s);
         const auto names = enabled.toArray();
