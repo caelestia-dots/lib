@@ -47,8 +47,8 @@ QList<Package> parsePackageList(const QString& key, const QJsonValue& value) {
 
         const auto object = item.toObject();
         const auto field = [&](const QString& name) {
-            const auto value = object.value(name);
-            return value.isUndefined() ? QString() : readString(value, u"packages.%1.%2"_s.arg(key, name));
+            const auto val = object.value(name);
+            return val.isUndefined() ? QString() : readString(val, u"packages.%1.%2"_s.arg(key, name));
         };
         list << Package{ .name = field(u"name"_s), .version = field(u"version"_s), .source = field(u"source"_s) };
     }
