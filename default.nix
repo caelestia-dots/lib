@@ -11,6 +11,10 @@
   wayland-protocols,
   m3colours,
   tomlplusplus,
+  dart-sass,
+  dconf,
+  gpu-screen-recorder,
+  bash,
   debug ? false,
 }: let
   version = "0.0.1";
@@ -50,6 +54,7 @@ in
 
     passthru = {
       inherit stdenv;
+      runtimeDeps = [dart-sass dconf gpu-screen-recorder bash];
     };
 
     meta = {
