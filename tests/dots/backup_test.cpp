@@ -120,16 +120,19 @@ private slots:
     void failedBackupKeepsOldArchive() {
         const QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
-        const auto file = tmp.filePath(u"unreadable.txt"_s);
-        writeFile(file, "data");
-        QVERIFY(QFile::setPermissions(file, QFileDevice::WriteOwner));
-        if (QFile(file).isReadable())
-            QSKIP("permissions are not enforced for this user");
+        const auto file = tmp.filePath(u"app/new.txt"_s);
+        writeFile(file, "new");
         const auto archive = tmp.filePath(u"out.tar.zst"_s);
         writeFile(archive, "old");
+        const auto fakeTar = tmp.filePath(u"bin/tar"_s);
+        writeFile(fakeTar, "#!/bin/sh\nfor last; do :; done\necho partial > \"$last\"\nexit 2\n");
+        QVERIFY(QFile::setPermissions(fakeTar, QFileDevice::ReadOwner | QFileDevice::ExeOwner));
+        const auto path = qgetenv("PATH");
+        qputenv("PATH", tmp.filePath(u"bin"_s).toUtf8());
 
         QVERIFY_THROWS_EXCEPTION(std::runtime_error, backupFiles({ file }, archive));
 
+        qputenv("PATH", path);
         QCOMPARE(readFile(archive), "old"_ba);
         QVERIFY(!QFileInfo::exists(archive + u".tmp"_s));
     }
