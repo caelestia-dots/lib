@@ -216,6 +216,80 @@ bool Plan::isEmpty() const {
            newlyEnabled.isEmpty() && dropped.isEmpty();
 }
 
+namespace {
+
+void planRemovals(const QStringList& desired, const State& state, const packages::Backend* backend, PackagePlan& plan) {
+    QSet<QString> retained;
+    for (const auto& key : desired) {
+        if (!key.startsWith(packages::k_localPrefix))
+            retained << key;
+    }
+    for (auto it = state.packages.cbegin(); it != state.packages.cend(); ++it) {
+        if (!desired.contains(it.key())) {
+            plan.packagesToRemove << it.key();
+            continue;
+        }
+        for (const auto& package : it.value())
+            retained << package.name;
+    }
+    plan.packagesToRemove.sort();
+
+    for (const auto& key : std::as_const(plan.packagesToRemove)) {
+        QList<RemovedPackage> removed;
+        const auto stored = state.packages.value(key);
+        for (const auto& package : stored) {
+            if (retained.contains(package.name))
+                continue;
+            RemovedPackage entry{ .name = package.name, .dependents = {} };
+            try {
+                entry.dependents = backend->dependents(package.name).result();
+            } catch (const std::exception& e) {
+                plan.warnings << u"could not check what depends on "_s + package.name + u": "_s +
+                                     QString::fromUtf8(e.what());
+            }
+            removed << entry;
+        }
+        plan.removedPackages.insert(key, removed);
+    }
+}
+
+QStringList names(const QList<RemovedPackage>& packages) {
+    QStringList out;
+    for (const auto& package : packages)
+        out << package.name;
+    return out;
+}
+
+QStringList stayingDependents(const QStringList& dependents, const QStringList& own, const QSet<QString>& gone) {
+    QStringList out;
+    for (const auto& dependent : dependents) {
+        if (!gone.contains(dependent) && !own.contains(dependent))
+            out << dependent;
+    }
+    return out;
+}
+
+// Drops names required by a package staying installed until none are
+QSet<QString> uninstallable(QSet<QString> gone, const QHash<QString, packages::Dependents>& dependents) {
+    const auto stays = [&gone](const QString& name) {
+        return !gone.contains(name);
+    };
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (auto it = gone.begin(); it != gone.end();) {
+            if (std::ranges::any_of(dependents.value(*it).required, stays)) {
+                it = gone.erase(it);
+                changed = true;
+            } else {
+                ++it;
+            }
+        }
+    }
+    return gone;
+}
+
+} // namespace
+
 PackagePlan planPackages(const Manifest& manifest, const QStringList& enabled, const State& state,
     const QString& cloneDir, const packages::Backend* backend) {
     PackagePlan plan;
@@ -258,12 +332,52 @@ PackagePlan planPackages(const Manifest& manifest, const QStringList& enabled, c
     }
     plan.packagesToInstall << rebuilds;
 
-    for (auto it = state.packages.keyBegin(); it != state.packages.keyEnd(); ++it) {
-        if (!desired.contains(*it))
-            plan.packagesToRemove << *it;
-    }
-    plan.packagesToRemove.sort();
+    planRemovals(desired, state, backend, plan);
     return plan;
+}
+
+Removals removals(const Plan& plan, const QSet<QString>& retained) {
+    QHash<QString, packages::Dependents> dependents;
+    QSet<QString> kept = retained;
+    QSet<QString> letGo;
+    for (const auto& key : std::as_const(plan.packagesToRemove)) {
+        const bool keep = plan.packagesToKeep.contains(key);
+        const auto removed = plan.removedPackages.value(key);
+        for (const auto& package : removed) {
+            dependents.insert(package.name, package.dependents);
+            (keep ? kept : letGo) << package.name;
+        }
+    }
+    letGo.subtract(kept);
+    const auto gone = uninstallable(letGo, dependents);
+
+    Removals out;
+    for (const auto& key : std::as_const(plan.packagesToRemove)) {
+        KeyRemoval removal;
+        removal.action = plan.packagesToKeep.contains(key) ? RemovalAction::Keep : RemovalAction::Uninstall;
+        const auto own = names(plan.removedPackages.value(key));
+        for (const auto& name : own) {
+            const auto found = dependents.value(name);
+            removal.requiredBy << stayingDependents(found.required, own, gone);
+            removal.optionalFor << stayingDependents(found.optional, own, gone);
+            if (!letGo.contains(name))
+                continue;
+            if (gone.contains(name)) {
+                out.uninstall << name;
+            } else {
+                out.markAsDependency << name;
+                removal.action = RemovalAction::MarkAsDependency;
+            }
+        }
+        removal.requiredBy.removeDuplicates();
+        removal.optionalFor.removeDuplicates();
+        out.keys.insert(key, removal);
+    }
+    out.uninstall.removeDuplicates();
+    out.uninstall.sort();
+    out.markAsDependency.removeDuplicates();
+    out.markAsDependency.sort();
+    return out;
 }
 
 FilePlan planFiles(Source& source, const QString& base, const QString& tip, const QList<Entry>& entries,
@@ -340,6 +454,7 @@ Plan plan(const Manifest& manifest, const Config& config, const State& state, So
     result.aurHelpersToInstall = pkg.aurHelpersToInstall;
     result.packagesToInstall = pkg.packagesToInstall;
     result.packagesToRemove = pkg.packagesToRemove;
+    result.removedPackages = pkg.removedPackages;
     result.packagesSupported = pkg.supported;
     result.place = files.place;
     result.conflicts = files.conflicts;

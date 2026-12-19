@@ -21,6 +21,7 @@ struct PackagePlan {
     QStringList aurHelpersToInstall;
     QStringList packagesToInstall;
     QStringList packagesToRemove;
+    QHash<QString, QList<RemovedPackage>> removedPackages;
     bool supported = false;
     QStringList warnings;
 };

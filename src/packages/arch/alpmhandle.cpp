@@ -7,6 +7,7 @@
 #include <qloggingcategory.h>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "caelestia/utils/cache.hpp"
 
@@ -24,6 +25,15 @@ QString dbPath() {
 
 QString str(const char* value) {
     return QString::fromUtf8(value);
+}
+
+QStringList takeNames(alpm_list_t* list) {
+    QStringList names;
+    for (const auto* i = list; i; i = alpm_list_next(i))
+        names << str(static_cast<const char*>(i->data));
+    alpm_list_free_inner(list, std::free);
+    alpm_list_free(list);
+    return names;
 }
 
 bool linkLocalDb(const QString& systemDbPath, const QString& dbPath) {
@@ -183,6 +193,16 @@ std::optional<Package> AlpmHandle::satisfier(const QString& name) const {
     if (!local)
         return std::nullopt;
     return toPackage(local);
+}
+
+Dependents AlpmHandle::dependents(const QString& name) const {
+    auto* const local = alpm_db_get_pkg(alpm_get_localdb(m_handle), name.toUtf8().constData());
+    if (!local)
+        return {};
+    return {
+        .required = takeNames(alpm_pkg_compute_requiredby(local)),
+        .optional = takeNames(alpm_pkg_compute_optionalfor(local)),
+    };
 }
 
 QList<Update> AlpmHandle::updates() const {

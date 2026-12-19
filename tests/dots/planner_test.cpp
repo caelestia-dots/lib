@@ -12,9 +12,11 @@
 #include <exception>
 #include <stdexcept>
 #include <tuple>
+#include <utility>
 
 #include "caelestia/dots/config.hpp"
 #include "caelestia/dots/manifest.hpp"
+#include "caelestia/dots/plan.hpp"
 #include "caelestia/dots/source.hpp"
 #include "caelestia/dots/state.hpp"
 #include "common.hpp"
@@ -226,6 +228,15 @@ Manifest treeManifest() {
     return parseManifest(QString::fromUtf8(k_treeManifest).replace(u"/.config/starship"_s, u"//.config//starship"_s));
 }
 
+Plan removalPlan(const QList<std::pair<QString, caelestia::packages::Dependents>>& packages) {
+    Plan plan;
+    for (const auto& [name, dependents] : packages) {
+        plan.packagesToRemove << name;
+        plan.removedPackages[name] = { RemovedPackage{ .name = name, .dependents = dependents } };
+    }
+    return plan;
+}
+
 bool noFilePlanEntries(const Plan& plan) {
     return plan.isEmpty() && plan.stale.isEmpty() && plan.untracked.isEmpty() && plan.remap.isEmpty() &&
            plan.warnings.isEmpty();
@@ -358,6 +369,117 @@ private slots:
         QCOMPARE(plan.warnings, QStringList{ u"missing in repo, skipping: packages/x"_s });
         QVERIFY(plan.packagesToInstall.isEmpty());
         QVERIFY(plan.packagesToRemove.isEmpty());
+    }
+
+    void removalRecordsDependents() {
+        const auto manifest = parseManifest(QString::fromUtf8(k_manifest));
+        State state;
+        state.packages[u"base"_s] = { pkg(u"base"_s, u"1"_s) };
+        state.packages[u"old"_s] = { pkg(u"old"_s, u"1"_s), pkg(u"base"_s, u"1"_s) };
+        FakeBackend backend;
+        backend.dependentsOf[u"old"_s] = { .required = { u"app"_s }, .optional = { u"tool"_s } };
+
+        const auto plan = planPackages(manifest, { u"paru"_s, u"browser"_s }, state, {}, &backend);
+
+        QCOMPARE(plan.packagesToRemove, QStringList{ u"old"_s });
+        const auto removed = plan.removedPackages.value(u"old"_s);
+        QCOMPARE(removed.size(), 1);
+        QCOMPARE(removed.first().name, u"old"_s);
+        QCOMPARE(removed.first().dependents.required, QStringList{ u"app"_s });
+        QCOMPARE(removed.first().dependents.optional, QStringList{ u"tool"_s });
+    }
+
+    void removalWarnsWhenDependentsUnreadable() {
+        const auto manifest = parseManifest(QString::fromUtf8(k_manifest));
+        State state;
+        state.packages[u"old"_s] = { pkg(u"old"_s, u"1"_s) };
+        FakeBackend backend;
+        backend.failDependents = true;
+
+        PackagePlan plan;
+        QVERIFY_THROWS_NO_EXCEPTION(plan = planPackages(manifest, { u"paru"_s, u"browser"_s }, state, {}, &backend));
+
+        QCOMPARE(plan.packagesToRemove, QStringList{ u"old"_s });
+        QCOMPARE(plan.warnings, QStringList{ u"could not check what depends on old: dependents exploded"_s });
+    }
+
+    void removalsMarkRequiredAsDependency() {
+        const auto plan = removalPlan({
+            { u"a"_s, { .required = { u"external"_s }, .optional = {} } },
+            { u"b"_s, {} },
+        });
+
+        const auto actions = removals(plan);
+
+        QCOMPARE(actions.uninstall, QStringList{ u"b"_s });
+        QCOMPARE(actions.markAsDependency, QStringList{ u"a"_s });
+        QCOMPARE(actions.keys.value(u"a"_s).action, RemovalAction::MarkAsDependency);
+        QCOMPARE(actions.keys.value(u"a"_s).requiredBy, QStringList{ u"external"_s });
+        QCOMPARE(actions.keys.value(u"b"_s).action, RemovalAction::Uninstall);
+    }
+
+    void removalsUninstallDependentsRemovedTogether() {
+        const auto plan = removalPlan({
+            { u"a"_s, { .required = { u"b"_s }, .optional = {} } },
+            { u"b"_s, {} },
+        });
+
+        const auto actions = removals(plan);
+
+        QCOMPARE(actions.uninstall, (QStringList{ u"a"_s, u"b"_s }));
+        QVERIFY(actions.markAsDependency.isEmpty());
+        QVERIFY(actions.keys.value(u"a"_s).requiredBy.isEmpty());
+    }
+
+    void removalsFollowBlockedChains() {
+        const auto plan = removalPlan({
+            { u"a"_s, { .required = { u"b"_s }, .optional = {} } },
+            { u"b"_s, { .required = { u"external"_s }, .optional = {} } },
+        });
+
+        const auto actions = removals(plan);
+
+        QVERIFY(actions.uninstall.isEmpty());
+        QCOMPARE(actions.markAsDependency, (QStringList{ u"a"_s, u"b"_s }));
+        QCOMPARE(actions.keys.value(u"a"_s).requiredBy, QStringList{ u"b"_s });
+    }
+
+    void removalsKeepLeavesPackageAndBlocksDependencies() {
+        auto plan = removalPlan({
+            { u"a"_s, { .required = { u"b"_s }, .optional = {} } },
+            { u"b"_s, {} },
+        });
+        plan.packagesToKeep = { u"b"_s };
+
+        const auto actions = removals(plan);
+
+        QVERIFY(actions.uninstall.isEmpty());
+        QCOMPARE(actions.markAsDependency, QStringList{ u"a"_s });
+        QCOMPARE(actions.keys.value(u"b"_s).action, RemovalAction::Keep);
+    }
+
+    void removalsRetainedNamesBlockAndStay() {
+        const auto plan = removalPlan({
+            { u"a"_s, { .required = { u"kept"_s }, .optional = {} } },
+            { u"kept"_s, {} },
+        });
+
+        const auto actions = removals(plan, { u"kept"_s });
+
+        QVERIFY(actions.uninstall.isEmpty());
+        QCOMPARE(actions.markAsDependency, QStringList{ u"a"_s });
+    }
+
+    void removalsCountStayingOptionalDependents() {
+        const auto plan = removalPlan({
+            { u"a"_s, { .required = {}, .optional = { u"b"_s, u"external"_s } } },
+            { u"b"_s, {} },
+        });
+
+        const auto actions = removals(plan);
+
+        QCOMPARE(actions.uninstall, (QStringList{ u"a"_s, u"b"_s }));
+        QCOMPARE(actions.keys.value(u"a"_s).optionalFor, QStringList{ u"external"_s });
     }
 
     void nullBackendSkipsPackages() {

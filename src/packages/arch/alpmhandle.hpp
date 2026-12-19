@@ -25,6 +25,7 @@ public:
     [[nodiscard]] QList<Package> installed() const;
     [[nodiscard]] QList<Update> updates() const;
     [[nodiscard]] std::optional<Package> satisfier(const QString& name) const;
+    [[nodiscard]] Dependents dependents(const QString& name) const;
 
 private:
     explicit AlpmHandle(alpm_handle_t* handle);

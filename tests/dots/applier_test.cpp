@@ -236,6 +236,7 @@ private slots:
         auto plan = env.plan();
         plan.packagesToInstall = { u"foo"_s };
         plan.packagesToRemove = { u"old"_s };
+        plan.removedPackages[u"old"_s] = { RemovedPackage{ .name = u"old"_s, .dependents = {} } };
         plan.place = { change(u"a.txt"_s, env.dest(u"a"_s)) };
         plan.hooks.preInstall = { env.hook(u"pre-install"_s) };
         plan.transitions.preDisable = { env.hook(u"pre-disable"_s) };
@@ -329,6 +330,7 @@ private slots:
         auto plan = env.plan();
         plan.packagesToInstall = { u"foo"_s };
         plan.packagesToRemove = { u"old"_s };
+        plan.removedPackages[u"old"_s] = { RemovedPackage{ .name = u"old"_s, .dependents = {} } };
         plan.hooks.preFiles = {
             u"grep -q '\"foo\"' '%1' && ! grep -q '\"old\"' '%1' && echo saved >> '%2'"_s.arg(env.statePath, env.log),
         };
@@ -471,6 +473,7 @@ private slots:
         plan.packagesSupported = supported;
         plan.packagesToInstall = { u"foo"_s };
         plan.packagesToRemove = { u"old"_s };
+        plan.removedPackages[u"old"_s] = { RemovedPackage{ .name = u"old"_s, .dependents = {} } };
         plan.place = { change(u"a.txt"_s, env.dest(u"a.txt"_s)) };
         plan.hooks.prePackages = { env.hook(u"pre-packages"_s) };
         plan.hooks.postPackages = { env.hook(u"post-packages"_s) };
@@ -625,6 +628,7 @@ private slots:
         backend.failRemove = true;
         auto plan = env.plan();
         plan.packagesToRemove = { u"old"_s };
+        plan.removedPackages[u"old"_s] = { RemovedPackage{ .name = u"old"_s, .dependents = {} } };
         plan.hooks.postPackages = { env.hook(u"post-packages"_s) };
         State state;
         state.packages[u"old"_s] = { pkg(u"old"_s) };
@@ -1028,6 +1032,59 @@ packages = ["x"]
 
         QVERIFY(env.apply(plan, state));
         QVERIFY(env.backend.removeCalls.isEmpty());
+    }
+
+    void removalMarksRequiredAsDependency() {
+        const Env env;
+        FakeBackend backend;
+        backend.dependentsOf[u"dep"_s] = { .required = { u"app"_s }, .optional = {} };
+        auto plan = env.plan();
+        plan.packagesToRemove = { u"dep"_s, u"old"_s, u"skip"_s };
+        plan.packagesToKeep = { u"skip"_s };
+        plan.removedPackages[u"dep"_s] = {
+            RemovedPackage{ .name = u"dep"_s, .dependents = {} },
+        };
+        plan.removedPackages[u"old"_s] = { RemovedPackage{ .name = u"old"_s, .dependents = {} } };
+        plan.removedPackages[u"skip"_s] = { RemovedPackage{ .name = u"skip"_s, .dependents = {} } };
+        State state;
+        state.packages[u"dep"_s] = { pkg(u"dep"_s) };
+        state.packages[u"old"_s] = { pkg(u"old"_s) };
+        state.packages[u"skip"_s] = { pkg(u"skip"_s) };
+
+        Run run(env, plan, &backend, state);
+        QVERIFY(run.go());
+
+        QVERIFY(run.ok());
+        QCOMPARE(backend.removeCalls, QList<QStringList>{ { u"old"_s } });
+        QCOMPARE(backend.markCalls, QList<QStringList>{ { u"dep"_s } });
+        QCOMPARE(backend.markReasons, QList{ caelestia::packages::InstallReason::Dependency });
+        QVERIFY(loadState(env.statePath).packages.isEmpty());
+    }
+
+    void removalRechecksDependentsAfterInstall() {
+        PlanEnv env(k_bar);
+        State state;
+        state.packages[u"foo"_s] = { pkg(u"foo"_s) };
+        const auto plan = env.plan(state);
+        QCOMPARE(plan.packagesToRemove, QStringList{ u"foo"_s });
+        env.backend.dependentsOf[u"foo"_s] = { .required = { u"bar"_s }, .optional = {} };
+
+        QVERIFY(env.apply(plan, state));
+        QVERIFY(env.backend.removeCalls.isEmpty());
+        QCOMPARE(env.backend.markCalls, (QList<QStringList>{ { u"bar"_s }, { u"foo"_s } }));
+        QVERIFY(!loadState(env.statePath).packages.contains(u"foo"_s));
+    }
+
+    void removalFailsWhenDependentsUnreadable() {
+        PlanEnv env(k_bar);
+        State state;
+        state.packages[u"foo"_s] = { pkg(u"foo"_s) };
+        const auto plan = env.plan(state);
+        env.backend.failDependents = true;
+
+        QVERIFY(!env.apply(plan, state));
+        QVERIFY(env.backend.removeCalls.isEmpty());
+        QVERIFY(loadState(env.statePath).packages.contains(u"foo"_s));
     }
 
     void removalKeepsNameSharedByTwoKeys() {

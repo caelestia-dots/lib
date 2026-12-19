@@ -20,6 +20,7 @@ public:
     [[nodiscard]] QFuture<QList<Package>> installed() const override;
     [[nodiscard]] QFuture<UpdateCheck> updates(bool refresh) const override;
     [[nodiscard]] QFuture<QList<Package>> lookup(const QString& name) const override;
+    [[nodiscard]] QFuture<Dependents> dependents(const QString& name) const override;
 
     [[nodiscard]] std::unique_ptr<Transaction> upgrade() const override;
     [[nodiscard]] std::unique_ptr<Transaction> install(const QStringList& names) const override;
