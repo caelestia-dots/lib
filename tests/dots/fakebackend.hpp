@@ -8,8 +8,10 @@
 #include <qstringlist.h>
 #include <qvariant.h>
 
+#include <exception>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 #include "caelestia/packages/packages.hpp"
@@ -23,6 +25,7 @@ public:
     QHash<QString, caelestia::packages::Dependents> dependentsOf;
     bool tracking = false;
     bool failInstall = false;
+    bool failDependents = false;
     std::function<std::unique_ptr<Transaction>()> installTransaction;
     mutable QList<QStringList> installCalls;
     mutable QList<QStringList> removeCalls;
@@ -57,6 +60,9 @@ public:
     }
 
     [[nodiscard]] QFuture<caelestia::packages::Dependents> dependents(const QString& name) const override {
+        if (failDependents)
+            return QtFuture::makeExceptionalFuture<caelestia::packages::Dependents>(
+                std::make_exception_ptr(std::runtime_error("dependents exploded")));
         return QtFuture::makeReadyValueFuture(dependentsOf.value(name));
     }
 

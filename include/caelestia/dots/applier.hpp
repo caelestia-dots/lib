@@ -71,6 +71,7 @@ private:
     [[nodiscard]] bool canMark() const;
     void commitInstalled(const QHash<QString, QList<packages::Package>>& installed);
     void removePackages();
+    void uninstall(const Removals& actions);
     void installFiles();
     [[nodiscard]] bool sourceAvailable(const QString& repoPath);
     void placeFiles();

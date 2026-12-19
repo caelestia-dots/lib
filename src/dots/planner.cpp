@@ -238,11 +238,16 @@ void planRemovals(const QStringList& desired, const State& state, const packages
         QList<RemovedPackage> removed;
         const auto stored = state.packages.value(key);
         for (const auto& package : stored) {
-            if (!retained.contains(package.name))
-                removed << RemovedPackage{
-                    .name = package.name,
-                    .dependents = backend->dependents(package.name).result(),
-                };
+            if (retained.contains(package.name))
+                continue;
+            RemovedPackage entry{ .name = package.name, .dependents = {} };
+            try {
+                entry.dependents = backend->dependents(package.name).result();
+            } catch (const std::exception& e) {
+                plan.warnings << u"could not check what depends on "_s + package.name + u": "_s +
+                                     QString::fromUtf8(e.what());
+            }
+            removed << entry;
         }
         plan.removedPackages.insert(key, removed);
     }

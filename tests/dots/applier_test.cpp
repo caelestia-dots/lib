@@ -1037,11 +1037,12 @@ packages = ["x"]
     void removalMarksRequiredAsDependency() {
         const Env env;
         FakeBackend backend;
+        backend.dependentsOf[u"dep"_s] = { .required = { u"app"_s }, .optional = {} };
         auto plan = env.plan();
         plan.packagesToRemove = { u"dep"_s, u"old"_s, u"skip"_s };
         plan.packagesToKeep = { u"skip"_s };
         plan.removedPackages[u"dep"_s] = {
-            RemovedPackage{ .name = u"dep"_s, .dependents = { .required = { u"app"_s }, .optional = {} } },
+            RemovedPackage{ .name = u"dep"_s, .dependents = {} },
         };
         plan.removedPackages[u"old"_s] = { RemovedPackage{ .name = u"old"_s, .dependents = {} } };
         plan.removedPackages[u"skip"_s] = { RemovedPackage{ .name = u"skip"_s, .dependents = {} } };
@@ -1058,6 +1059,32 @@ packages = ["x"]
         QCOMPARE(backend.markCalls, QList<QStringList>{ { u"dep"_s } });
         QCOMPARE(backend.markReasons, QList{ caelestia::packages::InstallReason::Dependency });
         QVERIFY(loadState(env.statePath).packages.isEmpty());
+    }
+
+    void removalRechecksDependentsAfterInstall() {
+        PlanEnv env(k_bar);
+        State state;
+        state.packages[u"foo"_s] = { pkg(u"foo"_s) };
+        const auto plan = env.plan(state);
+        QCOMPARE(plan.packagesToRemove, QStringList{ u"foo"_s });
+        env.backend.dependentsOf[u"foo"_s] = { .required = { u"bar"_s }, .optional = {} };
+
+        QVERIFY(env.apply(plan, state));
+        QVERIFY(env.backend.removeCalls.isEmpty());
+        QCOMPARE(env.backend.markCalls, (QList<QStringList>{ { u"bar"_s }, { u"foo"_s } }));
+        QVERIFY(!loadState(env.statePath).packages.contains(u"foo"_s));
+    }
+
+    void removalFailsWhenDependentsUnreadable() {
+        PlanEnv env(k_bar);
+        State state;
+        state.packages[u"foo"_s] = { pkg(u"foo"_s) };
+        const auto plan = env.plan(state);
+        env.backend.failDependents = true;
+
+        QVERIFY(!env.apply(plan, state));
+        QVERIFY(env.backend.removeCalls.isEmpty());
+        QVERIFY(loadState(env.statePath).packages.contains(u"foo"_s));
     }
 
     void removalKeepsNameSharedByTwoKeys() {

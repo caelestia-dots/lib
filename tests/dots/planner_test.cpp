@@ -389,6 +389,20 @@ private slots:
         QCOMPARE(removed.first().dependents.optional, QStringList{ u"tool"_s });
     }
 
+    void removalWarnsWhenDependentsUnreadable() {
+        const auto manifest = parseManifest(QString::fromUtf8(k_manifest));
+        State state;
+        state.packages[u"old"_s] = { pkg(u"old"_s, u"1"_s) };
+        FakeBackend backend;
+        backend.failDependents = true;
+
+        PackagePlan plan;
+        QVERIFY_THROWS_NO_EXCEPTION(plan = planPackages(manifest, { u"paru"_s, u"browser"_s }, state, {}, &backend));
+
+        QCOMPARE(plan.packagesToRemove, QStringList{ u"old"_s });
+        QCOMPARE(plan.warnings, QStringList{ u"could not check what depends on old: dependents exploded"_s });
+    }
+
     void removalsMarkRequiredAsDependency() {
         const auto plan = removalPlan({
             { u"a"_s, { .required = { u"external"_s }, .optional = {} } },

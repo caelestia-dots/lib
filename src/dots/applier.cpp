@@ -2,6 +2,8 @@
 
 #include <qdir.h>
 #include <qfileinfo.h>
+#include <qfuture.h>
+#include <qhash.h>
 #include <qlockfile.h>
 #include <qmetaobject.h>
 #include <qset.h>
@@ -376,8 +378,47 @@ void Applier::removePackages() {
         for (const auto& package : it.value())
             retained << package.name;
     }
-    const auto actions = removals(m_plan, retained);
 
+    Plan current;
+    current.packagesToRemove = m_plan.packagesToRemove;
+    current.packagesToKeep = m_plan.packagesToKeep;
+    current.removedPackages = m_plan.removedPackages;
+    QStringList names;
+    for (const auto& removed : std::as_const(current.removedPackages)) {
+        for (const auto& package : removed)
+            names << package.name;
+    }
+    names.removeDuplicates();
+
+    QList<QFuture<packages::Dependents>> queries;
+    for (const auto& name : std::as_const(names))
+        queries << m_backend->dependents(name);
+
+    m_waiting = true;
+    QtFuture::whenAll(queries.begin(), queries.end())
+        .then(this, [this, current, retained, names](const QList<QFuture<packages::Dependents>>& done) mutable {
+            if (!m_running)
+                return;
+            m_waiting = false;
+            try {
+                QHash<QString, packages::Dependents> found;
+                for (qsizetype i = 0; i < names.size(); ++i)
+                    found.insert(names.at(i), done.at(i).result());
+                for (auto& removed : current.removedPackages) {
+                    for (auto& package : removed)
+                        package.dependents = found.value(package.name);
+                }
+                uninstall(removals(current, retained));
+            } catch (const std::exception& e) {
+                complete(false, QString::fromUtf8(e.what()));
+                return;
+            }
+            if (!m_waiting)
+                next();
+        });
+}
+
+void Applier::uninstall(const Removals& actions) {
     const auto forget = [this] {
         for (const auto& key : std::as_const(m_plan.packagesToRemove))
             m_state.packages.remove(key);
