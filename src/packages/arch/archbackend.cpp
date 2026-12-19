@@ -187,6 +187,12 @@ QFuture<QList<Package>> ArchBackend::lookup(const QString& name) const {
     });
 }
 
+QFuture<Dependents> ArchBackend::dependents(const QString& name) const {
+    return QtFuture::makeReadyVoidFuture().then(QtFuture::Launch::Async, [config = m_configPath, name] {
+        return openHandle(config)->dependents(name);
+    });
+}
+
 std::unique_ptr<Transaction> ArchBackend::upgrade() const {
     return run({ u"-Syu"_s });
 }

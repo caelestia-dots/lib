@@ -56,6 +56,13 @@ struct Update {
     bool operator==(const Update&) const = default;
 };
 
+struct Dependents {
+    QStringList required;
+    QStringList optional;
+
+    bool operator==(const Dependents&) const = default;
+};
+
 struct UpdateCheck {
     QList<Update> updates;
     QStringList warnings; // Non-fatal problems, e.g. a failed refresh; updates may be stale
@@ -116,6 +123,8 @@ public:
     [[nodiscard]] virtual QFuture<UpdateCheck> updates(bool refresh) const = 0;
     // Installed packages satisfying name, or what a "local:<dir>" PKGBUILD would build
     [[nodiscard]] virtual QFuture<QList<Package>> lookup(const QString& name) const = 0;
+    // Installed packages depending on the installed package name
+    [[nodiscard]] virtual QFuture<Dependents> dependents(const QString& name) const = 0;
 
     [[nodiscard]] virtual std::unique_ptr<Transaction> upgrade() const = 0;
     [[nodiscard]] virtual std::unique_ptr<Transaction> install(const QStringList& names) const = 0;

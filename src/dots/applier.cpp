@@ -369,35 +369,35 @@ void Applier::removePackages() {
     if (!m_running)
         return;
 
-    QSet<QString> kept;
+    QSet<QString> retained;
     for (auto it = m_state.packages.cbegin(); it != m_state.packages.cend(); ++it) {
         if (m_plan.packagesToRemove.contains(it.key()))
             continue;
         for (const auto& package : it.value())
-            kept << package.name;
+            retained << package.name;
     }
-
-    QStringList names;
-    for (const auto& key : std::as_const(m_plan.packagesToRemove)) {
-        const auto stored = m_state.packages.value(key);
-        for (const auto& package : stored) {
-            if (!kept.contains(package.name))
-                names << package.name;
-        }
-    }
-    names.removeDuplicates();
+    const auto actions = removals(m_plan, retained);
 
     const auto forget = [this] {
         for (const auto& key : std::as_const(m_plan.packagesToRemove))
             m_state.packages.remove(key);
         save();
     };
-    if (names.isEmpty()) {
-        forget();
+    const auto demote = [this, forget, names = actions.markAsDependency] {
+        if (names.isEmpty() || !canMark()) {
+            forget();
+            return;
+        }
+        runTransaction(m_backend->mark(names, packages::InstallReason::Dependency), [forget](Transaction&) {
+            forget();
+        });
+    };
+    if (actions.uninstall.isEmpty()) {
+        demote();
         return;
     }
-    runTransaction(m_backend->remove(names), [forget](Transaction&) {
-        forget();
+    runTransaction(m_backend->remove(actions.uninstall), [demote](Transaction&) {
+        demote();
     });
 }
 

@@ -20,12 +20,14 @@ public:
     using Transaction = caelestia::packages::Transaction;
 
     mutable QHash<QString, QList<Package>> installedPackages;
+    QHash<QString, caelestia::packages::Dependents> dependentsOf;
     bool tracking = false;
     bool failInstall = false;
     std::function<std::unique_ptr<Transaction>()> installTransaction;
     mutable QList<QStringList> installCalls;
     mutable QList<QStringList> removeCalls;
     mutable QList<QStringList> markCalls;
+    mutable QList<caelestia::packages::InstallReason> markReasons;
 
     FakeBackend()
         : Backend(caelestia::packages::Mode::Unattended) {}
@@ -52,6 +54,10 @@ public:
 
     [[nodiscard]] QFuture<QList<Package>> lookup(const QString& name) const override {
         return QtFuture::makeReadyValueFuture(installedPackages.value(name));
+    }
+
+    [[nodiscard]] QFuture<caelestia::packages::Dependents> dependents(const QString& name) const override {
+        return QtFuture::makeReadyValueFuture(dependentsOf.value(name));
     }
 
     [[nodiscard]] std::unique_ptr<Transaction> upgrade() const override { return notImplemented(); }
@@ -82,8 +88,9 @@ public:
     }
 
     [[nodiscard]] std::unique_ptr<Transaction> mark(
-        const QStringList& names, caelestia::packages::InstallReason /*reason*/) const override {
+        const QStringList& names, caelestia::packages::InstallReason reason) const override {
         markCalls << names;
+        markReasons << reason;
         return std::make_unique<Succeeded>(QVariant());
     }
 
