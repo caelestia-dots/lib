@@ -95,11 +95,10 @@ private slots:
                                            u"pkexec"_s,
                                            u"--skipreview"_s,
                                        };
-        QTest::newRow("terminal") << Mode::Terminal << u"paru"_s
-                                  << QStringList{ u"--color"_s, u"never"_s, u"--sudo"_s, u"sudo"_s };
+        QTest::newRow("terminal") << Mode::Terminal << u"paru"_s << QStringList{ u"--sudo"_s, u"sudo"_s };
         QTest::newRow("terminal-noconfirm")
             << Mode::TerminalNoConfirm << u"paru"_s
-            << QStringList{ u"--color"_s, u"never"_s, u"--noconfirm"_s, u"--sudo"_s, u"sudo"_s, u"--skipreview"_s };
+            << QStringList{ u"--noconfirm"_s, u"--sudo"_s, u"sudo"_s, u"--skipreview"_s };
     }
 
     void commandPerMode() {
@@ -160,7 +159,8 @@ private slots:
     void environmentForcesPkexecAndLocale() {
         const auto env = transactionEnvironment(Mode::Unattended);
         QCOMPARE(env.value(u"PACMAN_AUTH"_s), u"pkexec"_s);
-        QCOMPARE(env.value(u"LC_ALL"_s), u"C"_s);
+        QCOMPARE(env.value(u"LC_MESSAGES"_s), u"C"_s);
+        QVERIFY(!env.contains(u"LC_ALL"_s));
     }
 
     void parsesAurOutput() {
