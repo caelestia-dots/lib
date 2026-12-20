@@ -38,7 +38,7 @@ using Qt::StringLiterals::operator""_s;
 
 namespace {
 
-const QString k_packagesSkipped = u"package management unavailable, skipping packages"_s;
+const QString k_packagesSkipped = u"Package management unavailable, skipping packages"_s;
 
 FileChange change(const QString& repoPath, const QString& dest) {
     return { .repoPath = repoPath, .dest = dest };
@@ -79,7 +79,7 @@ struct Env {
 
 struct Run {
     Applier applier;
-    QStringList titles;
+    QList<Applier::Stage> stages;
     QStringList messages;
     QSignalSpy finished;
 
@@ -89,8 +89,8 @@ struct Run {
         , finished(&applier, &Applier::finished) {
         if (applier.state() != State{})
             saveState(applier.state(), env.statePath);
-        QObject::connect(&applier, &Applier::stepStarted, &applier, [this](const QString& title) {
-            titles << title;
+        QObject::connect(&applier, &Applier::stepStarted, &applier, [this](Applier::Stage stage) {
+            stages << stage;
         });
         QObject::connect(&applier, &Applier::message, &applier, [this](const QString& line) {
             messages << line;
@@ -169,7 +169,7 @@ bool processAlive(qint64 pid) {
     return ::kill(static_cast<pid_t>(pid), 0) == 0 || errno != ESRCH;
 }
 
-const QString k_lockHeld = u"another dots check or apply is running"_s;
+const QString k_lockHeld = u"Another dots check or apply is running"_s;
 
 QString parkHook(const Env& env, const QString& flag) {
     return u"echo parked >> '%1'; while [ ! -f '%2' ]; do sleep 0.05; done"_s.arg(env.log, flag);
@@ -255,22 +255,22 @@ private slots:
         QVERIFY(run.go());
 
         QVERIFY(run.ok());
-        const QStringList expected{
-            u"Running pre-install hooks"_s,
-            u"Running pre-disable hooks"_s,
-            u"Running pre-enable hooks"_s,
-            u"Running pre-packages hooks"_s,
-            u"Installing packages"_s,
-            u"Removing packages"_s,
-            u"Running post-packages hooks"_s,
-            u"Running pre-files hooks"_s,
-            u"Installing configs"_s,
-            u"Running post-files hooks"_s,
-            u"Running post-disable hooks"_s,
-            u"Running post-enable hooks"_s,
-            u"Running post-install hooks"_s,
+        const QList<Applier::Stage> expected{
+            Applier::Stage::PreInstallHooks,
+            Applier::Stage::PreDisableHooks,
+            Applier::Stage::PreEnableHooks,
+            Applier::Stage::PrePackagesHooks,
+            Applier::Stage::InstallPackages,
+            Applier::Stage::RemovePackages,
+            Applier::Stage::PostPackagesHooks,
+            Applier::Stage::PreFilesHooks,
+            Applier::Stage::InstallFiles,
+            Applier::Stage::PostFilesHooks,
+            Applier::Stage::PostDisableHooks,
+            Applier::Stage::PostEnableHooks,
+            Applier::Stage::PostInstallHooks,
         };
-        QCOMPARE(run.titles, expected);
+        QCOMPARE(run.stages, expected);
         const QStringList hooks{
             u"pre-install"_s,
             u"pre-disable"_s,
@@ -300,8 +300,8 @@ private slots:
         QVERIFY(run.go());
 
         QVERIFY(run.ok());
-        const QStringList titles{ u"Running pre-update hooks"_s, u"Running post-update hooks"_s };
-        QCOMPARE(run.titles, titles);
+        const QList<Applier::Stage> stages{ Applier::Stage::PreUpdateHooks, Applier::Stage::PostUpdateHooks };
+        QCOMPARE(run.stages, stages);
         const QStringList hooks{ u"pre-update"_s, u"post-update"_s };
         QCOMPARE(env.logged(), hooks);
     }
@@ -379,7 +379,7 @@ private slots:
         QCOMPARE(readFile(env.dest(u"c.txt.new"_s)), u"C"_s);
         QVERIFY(!QFile::exists(prunedFile));
         QVERIFY(!QFileInfo::exists(env.home + u"/.applierprune"_s));
-        QVERIFY(run.messages.contains(u"missing in source, skipping: nope.txt"_s));
+        QVERIFY(run.messages.contains(u"Missing in source, skipping: nope.txt"_s));
         QVERIFY(run.messages.filter(u"b.txt.new"_s).size() == 1);
 
         const QHash<QString, QString> deployed{
@@ -454,7 +454,7 @@ private slots:
         QCOMPARE(run.error(), u"AUR helper install needs a terminal"_s);
         QVERIFY(backend.installCalls.isEmpty());
         QVERIFY(env.logged().isEmpty());
-        QVERIFY(run.titles.isEmpty());
+        QVERIFY(run.stages.isEmpty());
     }
 
     void noBackendSkipsPackages_data() {
@@ -526,7 +526,7 @@ private slots:
 
         QCOMPARE(run.finished.size(), 1);
         QVERIFY(!run.ok());
-        QCOMPARE(run.error(), u"dots state changed since the check; check again"_s);
+        QCOMPARE(run.error(), u"Dots state changed since the check; check again"_s);
         QVERIFY(backend.installCalls.isEmpty());
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
         QVERIFY(env.logged().isEmpty());
@@ -553,7 +553,7 @@ private slots:
 
         QCOMPARE(run.finished.size(), 1);
         QVERIFY(!run.ok());
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QTRY_VERIFY_WITH_TIMEOUT(!processAlive(pid), 5000);
         run.applier.cancel();
         QTest::qWait(300);
@@ -678,16 +678,16 @@ private slots:
         auto plan = env.plan();
         plan.aurHelpersToInstall = { u"paru"_s };
         Applier applier(plan, env.source, {}, &backend, Mode::Terminal, Applier::Phase::Install, env.statePath);
-        QStringList titles;
+        QList<Applier::Stage> stages;
         QSignalSpy finished(&applier, &Applier::finished);
-        QObject::connect(&applier, &Applier::stepStarted, &applier, [&](const QString& t) {
-            titles << t;
+        QObject::connect(&applier, &Applier::stepStarted, &applier, [&](Applier::Stage stage) {
+            stages << stage;
         });
         applier.start();
         QVERIFY(finished.wait(30000));
 
         QVERIFY(!finished.at(0).at(0).toBool());
-        QCOMPARE(titles, QStringList{ u"Installing AUR helper"_s });
+        QCOMPARE(stages, QList<Applier::Stage>{ Applier::Stage::InstallHelpers });
         QCOMPARE(backend.installCalls, (QList<QStringList>{ { u"git"_s, u"base-devel"_s } }));
     }
 
@@ -705,7 +705,7 @@ private slots:
         run.applier.cancel();
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QCOMPARE(HangingTransaction::s_cancels, 1);
         QTest::qWait(100);
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
@@ -727,7 +727,7 @@ private slots:
         QTest::qWait(300);
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QVERIFY(env.logged().isEmpty());
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
     }
@@ -746,7 +746,7 @@ private slots:
         QTest::qWait(200);
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QVERIFY(env.logged().isEmpty());
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
     }
@@ -764,7 +764,7 @@ private slots:
         QTest::qWait(300);
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QVERIFY(env.logged().isEmpty());
     }
 
@@ -847,7 +847,7 @@ private slots:
         QVERIFY(run.go());
 
         QVERIFY(run.ok());
-        QVERIFY(run.titles.isEmpty());
+        QVERIFY(run.stages.isEmpty());
         QVERIFY(run.messages.isEmpty());
         QCOMPARE(loadState(env.statePath).appliedRev, env.rev);
         QVERIFY(backend.installCalls.isEmpty() && backend.markCalls.isEmpty() && backend.removeCalls.isEmpty());
@@ -872,7 +872,7 @@ private slots:
         QCOMPARE(run.finished.size(), 1);
         QVERIFY(!run.ok());
         QCOMPARE(run.error(), k_lockHeld);
-        QVERIFY(run.titles.isEmpty());
+        QVERIFY(run.stages.isEmpty());
         QVERIFY(backend.installCalls.isEmpty());
         QVERIFY(env.logged().isEmpty());
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
@@ -1001,7 +1001,7 @@ private slots:
 
         QVERIFY(run.ok());
         QVERIFY(backend.removeCalls.isEmpty());
-        QVERIFY(run.titles.contains(u"Removing packages"_s));
+        QVERIFY(run.stages.contains(Applier::Stage::RemovePackages));
         QVERIFY(!run.applier.state().packages.contains(u"awk"_s));
         QVERIFY(!loadState(env.statePath).packages.contains(u"awk"_s));
         QVERIFY(loadState(env.statePath).packages.contains(u"gawk"_s));
@@ -1172,8 +1172,8 @@ packages = ["x"]
 
         QCOMPARE(run.finished.size(), 1);
         QVERIFY(!run.ok());
-        QCOMPARE(run.error(), u"cancelled"_s);
-        QVERIFY(run.titles.isEmpty());
+        QCOMPARE(run.error(), u"Cancelled"_s);
+        QVERIFY(run.stages.isEmpty());
         QVERIFY(env.logged().isEmpty());
         QVERIFY(!QFile::exists(env.statePath));
         QVERIFY(lockFree(env));

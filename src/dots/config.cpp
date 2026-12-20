@@ -73,7 +73,7 @@ void checkGroups(const Manifest& manifest, const Config& config, Validation& out
     const auto keys = config.groups.keys();
     for (const auto& key : keys) {
         if (manifest.group(key) == nullptr)
-            out.warnings << u"unknown group %1"_s.arg(key);
+            out.warnings << u"Unknown group %1"_s.arg(key);
     }
 
     for (const auto& group : manifest.groups) {
@@ -83,16 +83,16 @@ void checkGroups(const Manifest& manifest, const Config& config, Validation& out
 
         for (const auto& pick : std::as_const(*it)) {
             if (std::ranges::find(group.members, pick, &Component::name) == group.members.end())
-                out.warnings << u"group %1: unknown member %2"_s.arg(group.name, pick);
+                out.warnings << u"Group %1: unknown member %2"_s.arg(group.name, pick);
         }
 
         const auto count = std::ranges::count_if(group.members, [&picks = *it](const Component& member) {
             return picks.contains(member.name);
         });
         if (count < group.min)
-            out.errors << u"group %1: needs at least %2 pick(s), got %3"_s.arg(group.name).arg(group.min).arg(count);
+            out.errors << u"Group %1: needs at least %2 pick(s), got %3"_s.arg(group.name).arg(group.min).arg(count);
         if (group.max > 0 && count > group.max)
-            out.errors << u"group %1: allows at most %2 pick(s), got %3"_s.arg(group.name).arg(group.max).arg(count);
+            out.errors << u"Group %1: allows at most %2 pick(s), got %3"_s.arg(group.name).arg(group.max).arg(count);
     }
 }
 
@@ -172,7 +172,7 @@ void saveConfig(const Config& config, const QString& path) {
 Validation validate(const Manifest& manifest, const Config& config) {
     Validation out;
     if (config.version != k_supportedVersion)
-        out.errors << u"unsupported version %1"_s.arg(config.version);
+        out.errors << u"Unsupported version %1"_s.arg(config.version);
 
     checkGroups(manifest, config, out);
     checkConflicts(manifest, manifest.enabled(config), out);

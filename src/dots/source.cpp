@@ -38,7 +38,7 @@ void Source::ensure() {
             return;
         }
         if (!QDir(m_dir).removeRecursively())
-            fail<SourceError>(u"cannot remove "_s + m_dir);
+            fail<SourceError>(u"Cannot remove "_s + m_dir);
     }
 
     QDir().mkpath(QDir::cleanPath(m_dir + u"/.."_s));

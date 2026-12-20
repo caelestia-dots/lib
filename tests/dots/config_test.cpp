@@ -140,13 +140,13 @@ private slots:
         const auto v = validate(example(), withGroups({ { u"browser"_s, { u"chrome"_s } } }));
         QVERIFY(v.ok());
         QCOMPARE(v.warnings.size(), 1);
-        QCOMPARE(v.warnings.first(), u"group browser: unknown member chrome"_s);
+        QCOMPARE(v.warnings.first(), u"Group browser: unknown member chrome"_s);
     }
 
     void unknownGroupWarns() {
         const auto v = validate(example(), withGroups({ { u"nope"_s, { u"a"_s } } }));
         QVERIFY(v.ok());
-        QCOMPARE(v.warnings, (QStringList{ u"unknown group nope"_s }));
+        QCOMPARE(v.warnings, (QStringList{ u"Unknown group nope"_s }));
     }
 
     void cardinalityErrors() {

@@ -49,7 +49,7 @@ private slots:
         QVERIFY(finished.wait(10000));
         QCOMPARE(finished.first().first().toBool(), true);
         QVERIFY(QFile::exists(ok));
-        QVERIFY(transaction->output().contains(u"hook failed: exit 3"_s));
+        QVERIFY(transaction->output().contains(u"Hook failed: exit 3"_s));
     }
 
     void unattendedCapturesOutput() {
@@ -140,7 +140,7 @@ private slots:
         QTest::addColumn<QString>("trigger");
         QTest::addColumn<QStringList>("commands");
         QTest::newRow("running") << u"Running hook:"_s << QStringList{ u"touch '%1'"_s };
-        QTest::newRow("exited") << u"hook failed:"_s << QStringList{ u"exit 3"_s, u"touch '%1'"_s };
+        QTest::newRow("exited") << u"Hook failed:"_s << QStringList{ u"exit 3"_s, u"touch '%1'"_s };
     }
 
     void cancelFromOutputSlotStopsRemainingHooks() {

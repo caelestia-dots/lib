@@ -34,13 +34,13 @@ Config Generator::defaults() const {
 Config Generator::fromOverrides(const Overrides& overrides) const {
     for (const auto& name : overrides.enable) {
         if (m_manifest.groupOf(name) == nullptr)
-            fail<ConfigError>(u"unknown component %1"_s.arg(name));
+            fail<ConfigError>(u"Unknown component %1"_s.arg(name));
         if (overrides.disable.contains(name))
-            fail<ConfigError>(u"component %1 is both enabled and disabled"_s.arg(name));
+            fail<ConfigError>(u"Component %1 is both enabled and disabled"_s.arg(name));
     }
     for (const auto& name : overrides.disable) {
         if (m_manifest.groupOf(name) == nullptr)
-            fail<ConfigError>(u"unknown component %1"_s.arg(name));
+            fail<ConfigError>(u"Unknown component %1"_s.arg(name));
     }
 
     auto config = defaults();

@@ -366,7 +366,7 @@ private slots:
 
         const auto plan = planPackages(manifest, { u"paru"_s, u"local"_s }, state, tmp.path(), &backend);
 
-        QCOMPARE(plan.warnings, QStringList{ u"missing in repo, skipping: packages/x"_s });
+        QCOMPARE(plan.warnings, QStringList{ u"Missing in repo, skipping: packages/x"_s });
         QVERIFY(plan.packagesToInstall.isEmpty());
         QVERIFY(plan.packagesToRemove.isEmpty());
     }
@@ -400,7 +400,7 @@ private slots:
         QVERIFY_THROWS_NO_EXCEPTION(plan = planPackages(manifest, { u"paru"_s, u"browser"_s }, state, {}, &backend));
 
         QCOMPARE(plan.packagesToRemove, QStringList{ u"old"_s });
-        QCOMPARE(plan.warnings, QStringList{ u"could not check what depends on old: dependents exploded"_s });
+        QCOMPARE(plan.warnings, QStringList{ u"Could not check what depends on old: dependents exploded"_s });
     }
 
     void removalsMarkRequiredAsDependency() {
@@ -490,7 +490,7 @@ private slots:
         QVERIFY(!plan.supported);
         QVERIFY(plan.packagesToInstall.isEmpty());
         QVERIFY(plan.aurHelpersToInstall.isEmpty());
-        QCOMPARE(plan.warnings, QStringList{ u"package steps skipped: no package backend"_s });
+        QCOMPARE(plan.warnings, QStringList{ u"Package steps skipped: no package backend"_s });
     }
 
     void firstInstallPlacesEverything() {
@@ -678,7 +678,7 @@ private slots:
 
         const auto plan = planFiles(clone.source, base, tip, fileEntry(u"sub"_s, clone.dest()), {});
 
-        QCOMPARE(plan.warnings, QStringList{ u"could not read from source, skipping: sub"_s });
+        QCOMPARE(plan.warnings, QStringList{ u"Could not read from source, skipping: sub"_s });
         QVERIFY(plan.place.isEmpty());
         QVERIFY(plan.conflicts.isEmpty());
     }
@@ -696,7 +696,7 @@ private slots:
         QVERIFY(plan.place.isEmpty());
         QCOMPARE(plan.warnings.size(), 1);
         QCOMPARE(plan.warnings.first(),
-            u"the previously applied revision is missing from the dots clone; files that differ from the latest "
+            u"The previously applied revision is missing from the dots clone; files that differ from the latest "
             "version will be written as .new instead of updated in place."_s);
     }
 
@@ -758,7 +758,7 @@ private slots:
         const auto plan = planFiles(clone.source, QString(), tip, fileEntry(u"a.txt"_s, glob), {});
 
         QVERIFY(plan.place.isEmpty());
-        QCOMPARE(plan.warnings, QStringList{ u"dest glob matched nothing, skipping: "_s + glob });
+        QCOMPARE(plan.warnings, QStringList{ u"Dest glob matched nothing, skipping: "_s + glob });
     }
 
     void planCombinesSections() {
@@ -831,7 +831,7 @@ private slots:
 
         const auto result = plan(manifest, Config(), localState(u"0.9-1"_s), clone.source, second, &backend);
 
-        QVERIFY(result.warnings.contains(u"missing in repo, skipping: packages/x"_s));
+        QVERIFY(result.warnings.contains(u"Missing in repo, skipping: packages/x"_s));
         QVERIFY(!result.packagesToInstall.contains(u"local:packages/x"_s));
     }
 
@@ -853,7 +853,7 @@ private slots:
 
         QCOMPARE(result.packagesToInstall, QStringList{ u"local:packages/y"_s });
         QCOMPARE(result.warnings.size(), 1);
-        QVERIFY(result.warnings.first().startsWith(u"could not check packages/x for updates, leaving as-is: "_s));
+        QVERIFY(result.warnings.first().startsWith(u"Could not check packages/x for updates, leaving as-is: "_s));
         QVERIFY(result.warnings.first().contains(u"Unable to read PKGBUILD"_s));
     }
 
@@ -983,7 +983,7 @@ private slots:
         QCOMPARE(result.conflicts.first().dest, home + u"/.config/foot/foot.ini"_s);
         QVERIFY(result.place.isEmpty());
         QCOMPARE(result.warnings.size(), 1);
-        QVERIFY(result.warnings.first().startsWith(u"the previously applied revision is missing"_s));
+        QVERIFY(result.warnings.first().startsWith(u"The previously applied revision is missing"_s));
     }
 
     void overlappingDestsLastEntryWins() {
