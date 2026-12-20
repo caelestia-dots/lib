@@ -70,6 +70,7 @@ QString Config::configPath() {
 Config::Config()
     : m_apps(this)
     , m_paths(this)
+    , m_scheme(this)
     , m_theme(this) {
     reload();
 }
@@ -82,6 +83,10 @@ const ConfigApps& Config::apps() const {
 
 const ConfigPaths& Config::paths() const {
     return m_paths;
+}
+
+const ConfigScheme& Config::scheme() const {
+    return m_scheme;
 }
 
 const ConfigTheme& Config::theme() const {

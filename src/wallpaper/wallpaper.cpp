@@ -43,7 +43,8 @@ bool writeState(const QString& path) {
     return true;
 }
 
-QFuture<scheme::SchemeData> dynamicScheme(const QString& path, const scheme::SchemeRef& state, bool smart) {
+QFuture<scheme::SchemeData> dynamicScheme(
+    const QString& path, const scheme::SchemeRef& state, config::SmartSchemeOpts smart) {
     return media::analyseForPath(path)
         .then([path, state, smart](const media::Analysis& analysis) {
             if (analysis.colours.isEmpty()) {
@@ -53,14 +54,14 @@ QFuture<scheme::SchemeData> dynamicScheme(const QString& path, const scheme::Sch
 
             const auto scheme = scheme::Scheme::forColour(analysis.colours.first());
             const auto choice = scheme::smartChoice(analysis);
-            auto flavour = smart ? std::nullopt : scheme->flavour(state.flavour);
+            auto flavour = smart.flavour ? std::nullopt : scheme->flavour(state.flavour);
             if (!flavour) {
-                if (!smart)
+                if (!smart.flavour)
                     qCWarning(lcWallpaper) << "Unknown variant" << state.flavour << "- using smart variant";
                 flavour = scheme->flavour(choice.flavour);
             }
 
-            const auto mode = smart ? choice.mode : state.mode;
+            const auto mode = smart.mode ? choice.mode : state.mode;
             return flavour->data(mode);
         })
         .unwrap();
@@ -94,7 +95,7 @@ QFuture<scheme::SchemeData> fileScheme(const scheme::SchemeRef& state) {
         .unwrap();
 }
 
-QFuture<scheme::SchemeData> resolveScheme(const QString& path, bool smart) {
+QFuture<scheme::SchemeData> resolveScheme(const QString& path, config::SmartSchemeOpts smart) {
     const auto state = scheme::loadStateRef();
     if (!state)
         return scheme::defaultScheme();
@@ -114,7 +115,7 @@ QFuture<scheme::SchemeData> currentScheme(bool* ok) {
 
     const auto path = currentWallpaper();
     qCWarning(lcWallpaper) << "Scheme state's colours are invalid - regenerating from" << path;
-    return resolveScheme(path, false);
+    return resolveScheme(path, { .mode = false, .flavour = false });
 }
 
 QString defaultWallpaper() {
@@ -136,7 +137,7 @@ QString currentWallpaper(bool* ok) {
     return pathValid ? path : defaultWallpaper();
 }
 
-QFuture<void> set(const QString& path, bool smart) {
+QFuture<void> set(const QString& path, config::SmartSchemeOpts smart) {
     const auto absolute = QFileInfo(path).absoluteFilePath();
 
     if (!media::isSupported(absolute))
