@@ -30,7 +30,7 @@ public:
         connect(m_child.get(), &Transaction::finished, this, [this, command](bool ok) {
             m_child.release()->deleteLater();
             if (!ok)
-                append(u"hook failed: %1"_s.arg(command));
+                append(u"Hook failed: %1"_s.arg(command));
             finish(true);
         });
     }

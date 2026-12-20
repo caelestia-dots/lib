@@ -38,7 +38,7 @@ using Qt::StringLiterals::operator""_s;
 
 namespace {
 
-const QString k_packagesSkipped = u"package management unavailable, skipping packages"_s;
+const QString k_packagesSkipped = u"Package management unavailable, skipping packages"_s;
 
 FileChange change(const QString& repoPath, const QString& dest) {
     return { .repoPath = repoPath, .dest = dest };
@@ -169,7 +169,7 @@ bool processAlive(qint64 pid) {
     return ::kill(static_cast<pid_t>(pid), 0) == 0 || errno != ESRCH;
 }
 
-const QString k_lockHeld = u"another dots check or apply is running"_s;
+const QString k_lockHeld = u"Another dots check or apply is running"_s;
 
 QString parkHook(const Env& env, const QString& flag) {
     return u"echo parked >> '%1'; while [ ! -f '%2' ]; do sleep 0.05; done"_s.arg(env.log, flag);
@@ -379,7 +379,7 @@ private slots:
         QCOMPARE(readFile(env.dest(u"c.txt.new"_s)), u"C"_s);
         QVERIFY(!QFile::exists(prunedFile));
         QVERIFY(!QFileInfo::exists(env.home + u"/.applierprune"_s));
-        QVERIFY(run.messages.contains(u"missing in source, skipping: nope.txt"_s));
+        QVERIFY(run.messages.contains(u"Missing in source, skipping: nope.txt"_s));
         QVERIFY(run.messages.filter(u"b.txt.new"_s).size() == 1);
 
         const QHash<QString, QString> deployed{
@@ -526,7 +526,7 @@ private slots:
 
         QCOMPARE(run.finished.size(), 1);
         QVERIFY(!run.ok());
-        QCOMPARE(run.error(), u"dots state changed since the check; check again"_s);
+        QCOMPARE(run.error(), u"Dots state changed since the check; check again"_s);
         QVERIFY(backend.installCalls.isEmpty());
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
         QVERIFY(env.logged().isEmpty());
@@ -553,7 +553,7 @@ private slots:
 
         QCOMPARE(run.finished.size(), 1);
         QVERIFY(!run.ok());
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QTRY_VERIFY_WITH_TIMEOUT(!processAlive(pid), 5000);
         run.applier.cancel();
         QTest::qWait(300);
@@ -705,7 +705,7 @@ private slots:
         run.applier.cancel();
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QCOMPARE(HangingTransaction::s_cancels, 1);
         QTest::qWait(100);
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
@@ -727,7 +727,7 @@ private slots:
         QTest::qWait(300);
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QVERIFY(env.logged().isEmpty());
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
     }
@@ -746,7 +746,7 @@ private slots:
         QTest::qWait(200);
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QVERIFY(env.logged().isEmpty());
         QVERIFY(!QFile::exists(env.dest(u"a.txt"_s)));
     }
@@ -764,7 +764,7 @@ private slots:
         QTest::qWait(300);
 
         QCOMPARE(run.finished.size(), 1);
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QVERIFY(env.logged().isEmpty());
     }
 
@@ -1172,7 +1172,7 @@ packages = ["x"]
 
         QCOMPARE(run.finished.size(), 1);
         QVERIFY(!run.ok());
-        QCOMPARE(run.error(), u"cancelled"_s);
+        QCOMPARE(run.error(), u"Cancelled"_s);
         QVERIFY(run.stages.isEmpty());
         QVERIFY(env.logged().isEmpty());
         QVERIFY(!QFile::exists(env.statePath));

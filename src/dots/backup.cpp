@@ -54,19 +54,19 @@ void backupFiles(const QStringList& files, const QString& archivePath) {
 
     const auto staging = archivePath + u".tmp"_s;
     if (!removePath(staging))
-        fail<std::runtime_error>(u"cannot remove %1"_s.arg(staging));
+        fail<std::runtime_error>(u"Cannot remove %1"_s.arg(staging));
 
     const auto error = archive(members, staging);
     if (!error.isEmpty()) {
         std::ignore = removePath(staging);
-        fail<std::runtime_error>(u"cannot back up to %1: %2"_s.arg(archivePath, error));
+        fail<std::runtime_error>(u"Cannot back up to %1: %2"_s.arg(archivePath, error));
     }
 
     std::error_code renameError;
     std::filesystem::rename(
         QFileInfo(staging).filesystemFilePath(), QFileInfo(archivePath).filesystemFilePath(), renameError);
     if (renameError)
-        fail<std::runtime_error>(u"cannot replace %1; new backup left at %2"_s.arg(archivePath, staging));
+        fail<std::runtime_error>(u"Cannot replace %1; new backup left at %2"_s.arg(archivePath, staging));
 }
 
 } // namespace caelestia::dots

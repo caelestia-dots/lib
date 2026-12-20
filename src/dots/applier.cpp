@@ -61,7 +61,7 @@ void Applier::start() {
     m_running = true;
 
     if (m_cancelRequested) {
-        failLater(u"cancelled"_s);
+        failLater(u"Cancelled"_s);
         return;
     }
 
@@ -166,7 +166,7 @@ void Applier::cancel() {
         transaction->cancel();
         transaction->deleteLater();
     }
-    complete(false, u"cancelled"_s);
+    complete(false, u"Cancelled"_s);
 }
 
 void Applier::begin() {
@@ -178,7 +178,7 @@ void Applier::begin() {
         return;
     }
     if (loadState(m_statePath) != m_state) {
-        complete(false, u"dots state changed since the check; check again"_s);
+        complete(false, u"Dots state changed since the check; check again"_s);
         return;
     }
     next();
@@ -247,7 +247,7 @@ void Applier::onTransactionFinished(bool ok, const std::function<void(Transactio
     m_waiting = false;
 
     if (!ok) {
-        complete(false, transaction->output().isEmpty() ? u"package operation failed"_s : transaction->output().last());
+        complete(false, transaction->output().isEmpty() ? u"Package operation failed"_s : transaction->output().last());
         return;
     }
 
@@ -272,7 +272,7 @@ void Applier::checkout() {
 
 void Applier::announcePackagesSkipped() {
     if (!packagesActive())
-        emit message(u"package management unavailable, skipping packages"_s);
+        emit message(u"Package management unavailable, skipping packages"_s);
 }
 
 void Applier::installHelpers() {
@@ -302,7 +302,7 @@ void Applier::buildHelper(qsizetype index) {
 void Applier::refreshBackend() {
     const auto found = packages::backends(m_mode, this);
     if (found.isEmpty()) {
-        fail<std::runtime_error>(u"no package backend found after installing the AUR helper"_s);
+        fail<std::runtime_error>(u"No package backend found after installing the AUR helper"_s);
     }
     m_backend = found.first();
 }
@@ -466,7 +466,7 @@ void Applier::installFiles() {
 bool Applier::sourceAvailable(const QString& repoPath) {
     if (QFileInfo::exists(m_source->workingPath(repoPath)))
         return true;
-    emit message(u"missing in source, skipping: %1"_s.arg(repoPath));
+    emit message(u"Missing in source, skipping: %1"_s.arg(repoPath));
     return false;
 }
 
@@ -492,7 +492,7 @@ void Applier::writeNewFiles() {
     const auto changes = m_plan.conflicts + m_plan.deletedChanged;
     for (const auto& change : changes) {
         if (sourceAvailable(change.repoPath))
-            emit message(u"wrote %1"_s.arg(Deployer::writeNew(m_source->workingPath(change.repoPath), change.dest)));
+            emit message(u"Wrote %1"_s.arg(Deployer::writeNew(m_source->workingPath(change.repoPath), change.dest)));
         if (!m_running)
             return;
     }

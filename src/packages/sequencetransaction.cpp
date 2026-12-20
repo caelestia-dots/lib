@@ -21,7 +21,7 @@ void SequenceTransaction::cancel() {
 
 void SequenceTransaction::next() {
     if (m_cancelled) {
-        append(QStringLiteral("cancelled"));
+        append(QStringLiteral("Cancelled"));
         finish(false);
         return;
     }
@@ -38,7 +38,7 @@ void SequenceTransaction::next() {
 
     m_current = m_steps.at(m_index)();
     if (!m_current) {
-        append(QStringLiteral("step %1 produced no transaction").arg(m_index + 1));
+        append(QStringLiteral("Step %1 produced no transaction").arg(m_index + 1));
         finish(false);
         return;
     }
@@ -54,9 +54,9 @@ void SequenceTransaction::onStepFinished(bool ok) {
     m_current.release()->deleteLater();
     if (!ok) {
         if (m_cancelled)
-            append(QStringLiteral("cancelled"));
+            append(QStringLiteral("Cancelled"));
         else if (!hadOutput)
-            append(QStringLiteral("step %1 failed").arg(m_index + 1));
+            append(QStringLiteral("Step %1 failed").arg(m_index + 1));
         finish(false);
         return;
     }

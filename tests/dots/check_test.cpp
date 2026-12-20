@@ -82,7 +82,7 @@ QByteArray readAll(const QString& path) {
     return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
 }
 
-const QString k_lockHeld = u"another dots check or apply is running"_s;
+const QString k_lockHeld = u"Another dots check or apply is running"_s;
 
 struct BlockingBackend : FakeBackend {
     mutable QSemaphore entered;

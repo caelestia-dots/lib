@@ -66,7 +66,7 @@ Deploy collectDeploy(const Source& source, const QString& tip, const QList<Entry
         const auto repoFiles = source.filesAt(tip, src);
         const auto dests = expandDests(entry.dest);
         if (dests.isEmpty()) {
-            warnings << u"dest glob matched nothing, skipping: "_s + entry.dest;
+            warnings << u"Dest glob matched nothing, skipping: "_s + entry.dest;
             continue;
         }
         for (const auto& dest : dests) {
@@ -112,7 +112,7 @@ public:
             try {
                 content = m_source.blobAt(m_tip, src);
             } catch (const SourceError&) {
-                m_plan.warnings << u"could not read from source, skipping: "_s + src;
+                m_plan.warnings << u"Could not read from source, skipping: "_s + src;
                 continue;
             }
             const FileChange change{ .repoPath = src, .dest = dest };
@@ -244,7 +244,7 @@ void planRemovals(const QStringList& desired, const State& state, const packages
             try {
                 entry.dependents = backend->dependents(package.name).result();
             } catch (const std::exception& e) {
-                plan.warnings << u"could not check what depends on "_s + package.name + u": "_s +
+                plan.warnings << u"Could not check what depends on "_s + package.name + u": "_s +
                                      QString::fromUtf8(e.what());
             }
             removed << entry;
@@ -295,7 +295,7 @@ PackagePlan planPackages(const Manifest& manifest, const QStringList& enabled, c
     PackagePlan plan;
     plan.supported = backend && backend->capabilities().testFlag(packages::Capability::Install);
     if (!plan.supported) {
-        plan.warnings << u"package steps skipped: no package backend"_s;
+        plan.warnings << u"Package steps skipped: no package backend"_s;
         return plan;
     }
 
@@ -319,14 +319,14 @@ PackagePlan planPackages(const Manifest& manifest, const QStringList& enabled, c
         const auto rel = key.mid(packages::k_localPrefix.size());
         const auto absDir = cloneDir + u"/"_s + rel;
         if (!QFileInfo(absDir).isDir()) {
-            plan.warnings << u"missing in repo, skipping: "_s + rel;
+            plan.warnings << u"Missing in repo, skipping: "_s + rel;
             continue;
         }
         try {
             if (needsRebuild(backend, stored.value(), absDir))
                 rebuilds << key;
         } catch (const std::exception& e) {
-            plan.warnings << u"could not check "_s + rel + u" for updates, leaving as-is: "_s +
+            plan.warnings << u"Could not check "_s + rel + u" for updates, leaving as-is: "_s +
                                  QString::fromUtf8(e.what());
         }
     }
@@ -385,7 +385,7 @@ FilePlan planFiles(Source& source, const QString& base, const QString& tip, cons
     FilePlan plan;
     const bool hasBase = !base.isEmpty() && source.hasRev(base);
     if (!base.isEmpty() && !hasBase)
-        plan.warnings << u"the previously applied revision is missing from the dots clone; files that differ from "
+        plan.warnings << u"The previously applied revision is missing from the dots clone; files that differ from "
                          "the latest version will be written as .new instead of updated in place."_s;
 
     const auto deploy = collectDeploy(source, tip, entries, plan.warnings);
@@ -416,7 +416,7 @@ FilePlan planFiles(Source& source, const QString& base, const QString& tip, cons
 Plan plan(const Manifest& manifest, const Config& config, const State& state, Source& source, const QString& revision,
     const packages::Backend* backend) {
     if (const auto head = source.head(); head != revision)
-        fail<SourceError>(u"working tree is at "_s + head + u", check out "_s + revision + u" before planning"_s);
+        fail<SourceError>(u"Working tree is at "_s + head + u", check out "_s + revision + u" before planning"_s);
 
     const auto enabled = manifest.enabled(config);
     const auto pkg = planPackages(manifest, enabled, state, source.dir(), backend);

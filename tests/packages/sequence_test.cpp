@@ -141,7 +141,7 @@ private slots:
 
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
-        QCOMPARE(transaction.output().last(), u"step 2 failed"_s);
+        QCOMPARE(transaction.output().last(), u"Step 2 failed"_s);
     }
 
     void cancelStopsCurrentStep() {
@@ -158,7 +158,7 @@ private slots:
         transaction.cancel();
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
-        QCOMPARE(transaction.output(), (QStringList{ u"Process crashed"_s, u"cancelled"_s }));
+        QCOMPARE(transaction.output(), (QStringList{ u"Process crashed"_s, u"Cancelled"_s }));
     }
 
     void cancelBeforeNextStepSaysCancelled() {
@@ -168,7 +168,7 @@ private slots:
         transaction.cancel();
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
-        QCOMPARE(transaction.output(), QStringList{ u"cancelled"_s });
+        QCOMPARE(transaction.output(), QStringList{ u"Cancelled"_s });
     }
 
     void nullStepFailsTransaction() {
@@ -180,7 +180,7 @@ private slots:
 
         QVERIFY(finished.wait());
         QVERIFY(!transaction.succeeded());
-        QCOMPARE(transaction.output(), QStringList{ u"step 1 produced no transaction"_s });
+        QCOMPARE(transaction.output(), QStringList{ u"Step 1 produced no transaction"_s });
     }
 };
 
