@@ -213,15 +213,22 @@ QFuture<std::shared_ptr<Scheme>> Scheme::forName(const QString& name) {
     });
 }
 
-std::shared_ptr<Scheme> Scheme::forColour(QColor colour) {
-    return std::make_shared<DynamicScheme>(colour);
+QStringList Scheme::dynamicNames() {
+    return DynamicScheme::styleNames();
 }
 
-QFuture<std::shared_ptr<Scheme>> Scheme::forMedia(const QString& path) {
-    return media::analyseForPath(path).then([](const media::Analysis& analysis) -> std::shared_ptr<Scheme> {
+std::shared_ptr<Scheme> Scheme::forColour(const QString& name, QColor colour) {
+    const auto* style = DynamicScheme::findStyle(name);
+    if (!style)
+        return nullptr;
+    return std::make_shared<DynamicScheme>(*style, colour);
+}
+
+QFuture<std::shared_ptr<Scheme>> Scheme::forMedia(const QString& name, const QString& path) {
+    return media::analyseForPath(path).then([name](const media::Analysis& analysis) -> std::shared_ptr<Scheme> {
         if (analysis.colours.isEmpty())
             return nullptr;
-        return forColour(analysis.colours.first());
+        return forColour(name, analysis.colours.first());
     });
 }
 

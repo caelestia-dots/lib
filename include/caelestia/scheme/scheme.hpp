@@ -5,6 +5,7 @@
 #include <qjsonobject.h>
 #include <qlist.h>
 #include <qstring.h>
+#include <qstringlist.h>
 
 #include <memory>
 #include <optional>
@@ -180,8 +181,9 @@ public:
 
     [[nodiscard]] static QFuture<QList<std::shared_ptr<Scheme>>> all();
     [[nodiscard]] static QFuture<std::shared_ptr<Scheme>> forName(const QString& name);
-    [[nodiscard]] static std::shared_ptr<Scheme> forColour(QColor colour);
-    [[nodiscard]] static QFuture<std::shared_ptr<Scheme>> forMedia(const QString& path);
+    [[nodiscard]] static QStringList dynamicNames();
+    [[nodiscard]] static std::shared_ptr<Scheme> forColour(const QString& name, QColor colour);
+    [[nodiscard]] static QFuture<std::shared_ptr<Scheme>> forMedia(const QString& name, const QString& path);
 
     [[nodiscard]] const QString& name() const;
     [[nodiscard]] QList<Flavour> flavours() const;

@@ -52,7 +52,7 @@ QFuture<scheme::SchemeData> dynamicScheme(
                 return scheme::defaultScheme();
             }
 
-            const auto scheme = scheme::Scheme::forColour(analysis.colours.first());
+            const auto scheme = scheme::Scheme::forColour(state.name, analysis.colours.first());
             const auto choice = scheme::smartChoice(analysis);
             auto flavour = smart.flavour ? std::nullopt : scheme->flavour(state.flavour);
             if (!flavour) {
@@ -99,7 +99,7 @@ QFuture<scheme::SchemeData> resolveScheme(const QString& path, config::SmartSche
     const auto state = scheme::loadStateRef();
     if (!state)
         return scheme::defaultScheme();
-    if (state->name == u"dynamic"_s)
+    if (scheme::Scheme::dynamicNames().contains(state->name))
         return dynamicScheme(path, *state, smart);
     return fileScheme(*state);
 }

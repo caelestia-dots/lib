@@ -51,20 +51,30 @@ QByteArray coloursToBytes(const SchemeColours& colours) {
 }
 
 constexpr int k_maxSize = 1024 * 1024;
-constexpr int k_cacheVersion = 3;
+constexpr int k_cacheVersion = 4;
 
-constexpr std::array k_variants = {
-    std::pair{ DynamicVariant::Monochrome, QStringView(u"monochrome") },
-    std::pair{ DynamicVariant::Neutral, QStringView(u"neutral") },
-    std::pair{ DynamicVariant::TonalSpot, QStringView(u"tonalspot") },
-    std::pair{ DynamicVariant::Vibrant, QStringView(u"vibrant") },
-    std::pair{ DynamicVariant::Expressive, QStringView(u"expressive") },
-    std::pair{ DynamicVariant::Fidelity, QStringView(u"fidelity") },
-    std::pair{ DynamicVariant::Content, QStringView(u"content") },
-    std::pair{ DynamicVariant::Rainbow, QStringView(u"rainbow") },
-    std::pair{ DynamicVariant::FruitSalad, QStringView(u"fruitsalad") },
-    std::pair{ DynamicVariant::Cmf, QStringView(u"cmf") },
-};
+constexpr auto k_variants = std::to_array<std::pair<DynamicVariant, QStringView>>({
+    { DynamicVariant::Monochrome, u"monochrome" },
+    { DynamicVariant::Neutral, u"neutral" },
+    { DynamicVariant::TonalSpot, u"tonalspot" },
+    { DynamicVariant::Vibrant, u"vibrant" },
+    { DynamicVariant::Expressive, u"expressive" },
+    { DynamicVariant::Fidelity, u"fidelity" },
+    { DynamicVariant::Content, u"content" },
+    { DynamicVariant::Rainbow, u"rainbow" },
+    { DynamicVariant::FruitSalad, u"fruitsalad" },
+    { DynamicVariant::Cmf, u"cmf" },
+});
+
+const auto k_styles = std::to_array<DynamicStyle>({
+    {
+        .name = u"dynamic",
+        .modes = { Mode::Light, Mode::Dark },
+        .adjust =
+            [](SchemeColours&, Mode) {
+            },
+    },
+});
 
 QString toString(DynamicVariant variant) {
     for (const auto& [v, name] : k_variants) {
@@ -92,28 +102,47 @@ QStringList variantNames() {
 
 } // namespace
 
-DynamicScheme::DynamicScheme(QColor colour)
-    : Scheme(u"dynamic"_s, variantNames())
+DynamicScheme::DynamicScheme(const DynamicStyle& style, QColor colour)
+    : Scheme(style.name.toString(), variantNames())
+    , m_style(style)
     , m_colour(colour) {}
+
+QStringList DynamicScheme::styleNames() {
+    QStringList names;
+    names.reserve(k_styles.size());
+    for (const auto& style : k_styles)
+        names.append(style.name.toString());
+    return names;
+}
+
+const DynamicStyle* DynamicScheme::findStyle(QStringView name) {
+    for (const auto& style : k_styles) {
+        if (style.name == name)
+            return &style;
+    }
+    return nullptr;
+}
 
 QList<Mode> DynamicScheme::modes(const QString& flavour) const {
     Q_UNUSED(flavour);
-    return { Mode::Light, Mode::Dark };
+    return m_style.modes;
 }
 
 QFuture<SchemeData> DynamicScheme::load(const QString& flavour, Mode mode) const {
     const auto variant = toVariant(flavour);
-    const auto key = SchemeCache::keyFor(m_colour, variant, mode);
+    const auto key = SchemeCache::keyFor(m_style.name, m_colour, variant, mode);
     return SchemeCache::instance().lookup(key).then(QtFuture::Launch::Async,
-        [colour = m_colour, flavour, variant, mode, key](const QByteArray& cached) -> SchemeData {
+        [&style = m_style, name = name(), colour = m_colour, flavour, variant, mode, key](
+            const QByteArray& cached) -> SchemeData {
             if (!cached.isEmpty()) {
                 if (const auto colours = coloursFromBytes(cached))
-                    return { .name = u"dynamic"_s, .flavour = flavour, .mode = mode, .colours = *colours };
+                    return { .name = name, .flavour = flavour, .mode = mode, .colours = *colours };
             }
 
-            const auto colours = generate(colour, variant, mode);
+            auto colours = generate(colour, variant, mode);
+            style.adjust(colours, mode);
             SchemeCache::instance().store(key, coloursToBytes(colours));
-            return { .name = u"dynamic"_s, .flavour = flavour, .mode = mode, .colours = colours };
+            return { .name = name, .flavour = flavour, .mode = mode, .colours = colours };
         });
 }
 
@@ -125,9 +154,9 @@ SchemeCache& SchemeCache::instance() {
     return s_instance;
 }
 
-QString SchemeCache::keyFor(QColor sourceColour, DynamicVariant flavour, Mode mode) {
+QString SchemeCache::keyFor(QStringView scheme, QColor sourceColour, DynamicVariant flavour, Mode mode) {
     return utils::Cache::keyFor(
-        u"%1|%2|%3"_s.arg(QString::number(sourceColour.rgba(), 16), toString(flavour), modeName(mode)));
+        u"%1|%2|%3|%4"_s.arg(scheme, QString::number(sourceColour.rgba(), 16), toString(flavour), modeName(mode)));
 }
 
 } // namespace caelestia::scheme

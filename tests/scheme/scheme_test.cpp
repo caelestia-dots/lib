@@ -300,7 +300,7 @@ private slots:
     }
 
     void dynamicSchemeFlavours() {
-        const auto scheme = Scheme::forColour(k_sourceColour);
+        const auto scheme = Scheme::forColour(u"dynamic"_s, k_sourceColour);
         QVERIFY(scheme);
         QCOMPARE(scheme->name(), u"dynamic"_s);
 
@@ -314,7 +314,8 @@ private slots:
     }
 
     void schemeForColour() {
-        const auto data = flavourFor(Scheme::forColour(k_sourceColour), u"tonalspot"_s).data(Mode::Dark).result();
+        const auto data =
+            flavourFor(Scheme::forColour(u"dynamic"_s, k_sourceColour), u"tonalspot"_s).data(Mode::Dark).result();
         QCOMPARE(data.name, u"dynamic"_s);
         QCOMPARE(data.flavour, u"tonalspot"_s);
         QCOMPARE(data.mode, Mode::Dark);
@@ -322,37 +323,50 @@ private slots:
     }
 
     void schemeForColourLightMode() {
-        const auto data = flavourFor(Scheme::forColour(k_sourceColour), u"vibrant"_s).data(Mode::Light).result();
+        const auto data =
+            flavourFor(Scheme::forColour(u"dynamic"_s, k_sourceColour), u"vibrant"_s).data(Mode::Light).result();
         QCOMPARE(data.flavour, u"vibrant"_s);
         QCOMPARE(data.mode, Mode::Light);
         QCOMPARE(allColours(data.colours), allColours(generate(k_sourceColour, DynamicVariant::Vibrant, Mode::Light)));
     }
 
     void schemeForMediaMatchesColour() {
-        const auto scheme = Scheme::forMedia(m_path).result();
+        const auto scheme = Scheme::forMedia(u"dynamic"_s, m_path).result();
         QVERIFY(scheme);
         QCOMPARE(scheme->name(), u"dynamic"_s);
         const auto fromMedia = flavourFor(scheme, u"monochrome"_s).data(Mode::Light).result();
         const auto fromColour =
-            flavourFor(Scheme::forColour(k_sourceColour), u"monochrome"_s).data(Mode::Light).result();
+            flavourFor(Scheme::forColour(u"dynamic"_s, k_sourceColour), u"monochrome"_s).data(Mode::Light).result();
         QCOMPARE(fromMedia.flavour, fromColour.flavour);
         QCOMPARE(fromMedia.mode, fromColour.mode);
         QCOMPARE(allColours(fromMedia.colours), allColours(fromColour.colours));
     }
 
-    void schemeForMissingMediaIsNull() { QVERIFY(!Scheme::forMedia(m_root.filePath(u"missing.png"_s)).result()); }
+    void schemeForMissingMediaIsNull() {
+        QVERIFY(!Scheme::forMedia(u"dynamic"_s, m_root.filePath(u"missing.png"_s)).result());
+    }
 
     void dynamicSchemeUsesCache() {
         constexpr auto k_variant = DynamicVariant::FruitSalad;
         constexpr auto k_mode = Mode::Dark;
         const auto seeded = generate(QColor::fromRgba(0xFFFF0000), DynamicVariant::Vibrant, Mode::Light);
-        const auto key = SchemeCache::keyFor(k_sourceColour, k_variant, k_mode);
+        const auto key = SchemeCache::keyFor(u"dynamic", k_sourceColour, k_variant, k_mode);
         SchemeCache::instance().store(key, toBytes(seeded));
         QCOMPARE(SchemeCache::instance().lookup(key).result(), toBytes(seeded));
 
-        const auto data = flavourFor(Scheme::forColour(k_sourceColour), u"fruitsalad"_s).data(k_mode).result();
+        const auto data =
+            flavourFor(Scheme::forColour(u"dynamic"_s, k_sourceColour), u"fruitsalad"_s).data(k_mode).result();
         QCOMPARE(allColours(data.colours), allColours(seeded));
         QVERIFY(allColours(data.colours) != allColours(generate(k_sourceColour, k_variant, k_mode)));
+    }
+
+    void dynamicNamesListsDynamic() { QCOMPARE(Scheme::dynamicNames(), QStringList{ u"dynamic"_s }); }
+
+    void forColourRejectsNonDynamicName() { QVERIFY(!Scheme::forColour(u"catppuccin"_s, k_sourceColour)); }
+
+    void cacheKeyIncludesSchemeName() {
+        QVERIFY(SchemeCache::keyFor(u"dynamic", k_sourceColour, DynamicVariant::TonalSpot, Mode::Dark) !=
+                SchemeCache::keyFor(u"dynamic-hard", k_sourceColour, DynamicVariant::TonalSpot, Mode::Dark));
     }
 
     void defaultFlavourAndMode() {
@@ -361,7 +375,7 @@ private slots:
         QCOMPARE(scheme->defaultFlavour().name(), scheme->flavours().constFirst().name());
         QCOMPARE(flavourFor(scheme, u"mocha"_s).defaultMode(), Mode::Dark);
         QCOMPARE(flavourFor(scheme, u"latte"_s).defaultMode(), Mode::Light);
-        QCOMPARE(Scheme::forColour(k_sourceColour)->defaultFlavour().defaultMode(), Mode::Dark);
+        QCOMPARE(Scheme::forColour(u"dynamic"_s, k_sourceColour)->defaultFlavour().defaultMode(), Mode::Dark);
     }
 
     void stateRoundTrips() {
@@ -412,12 +426,13 @@ private slots:
     void dynamicSchemeIgnoresWrongSizedCache() {
         constexpr auto k_variant = DynamicVariant::Rainbow;
         constexpr auto k_mode = Mode::Light;
-        const auto key = SchemeCache::keyFor(k_sourceColour, k_variant, k_mode);
+        const auto key = SchemeCache::keyFor(u"dynamic", k_sourceColour, k_variant, k_mode);
         const QByteArray bad(7, '\x7f');
         SchemeCache::instance().store(key, bad);
         QCOMPARE(SchemeCache::instance().lookup(key).result(), bad);
 
-        const auto data = flavourFor(Scheme::forColour(k_sourceColour), u"rainbow"_s).data(k_mode).result();
+        const auto data =
+            flavourFor(Scheme::forColour(u"dynamic"_s, k_sourceColour), u"rainbow"_s).data(k_mode).result();
         QCOMPARE(allColours(data.colours), allColours(generate(k_sourceColour, k_variant, k_mode)));
     }
 };
