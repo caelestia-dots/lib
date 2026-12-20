@@ -111,14 +111,15 @@ void Config::reload() {
     m_root = std::move(root);
 }
 
-void Config::watch() {
+const utils::FileWatcher& Config::watch() {
     if (m_watcher)
-        return;
+        return *m_watcher;
 
     m_watcher = std::make_unique<utils::FileWatcher>(configPath());
     QObject::connect(m_watcher.get(), &utils::FileWatcher::changed, m_watcher.get(), [this] {
         reloadWatched();
     });
+    return *m_watcher;
 }
 
 void Config::reloadWatched() {
