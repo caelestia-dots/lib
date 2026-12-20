@@ -16,8 +16,8 @@ using Qt::StringLiterals::operator""_s;
 
 namespace {
 
-const QStringView k_cacheExt = u".png";
-const int k_cacheVersion = 1;
+constexpr QStringView k_cacheExt = u".png";
+constexpr int k_cacheVersion = 1;
 
 QFuture<QImage> failed() {
     return QtFuture::makeReadyValueFuture(QImage());
