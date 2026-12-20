@@ -411,7 +411,7 @@ private slots:
         QCOMPARE(black.surface, QColor(Qt::black));
         QCOMPARE(black.background, QColor(Qt::black));
         QCOMPARE(black.surfaceContainer, hard.surfaceContainer);
-        QCOMPARE(black.term0, hard.term0);
+        QCOMPARE(black.term0, QColor(Qt::black));
     }
 
     void forColourRejectsNonDynamicName() { QVERIFY(!Scheme::forColour(u"catppuccin"_s, k_sourceColour)); }

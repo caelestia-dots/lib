@@ -312,14 +312,15 @@ void hardenSurfaces(SchemeColours& colours, Mode mode) {
              &colours.surfaceContainerHigh,
              &colours.surfaceContainerHighest,
          })
-        shift(*colour, 0.8);
-    shift(colours.term0, 0.9);
+        shift(*colour, 0.6);
+    shift(colours.term0, 0.8);
 }
 
 void blackenSurfaces(SchemeColours& colours, Mode mode) {
     hardenSurfaces(colours, mode);
     colours.surface = QColor(Qt::black);
     colours.background = QColor(Qt::black);
+    colours.term0 = QColor(Qt::black);
 }
 
 } // namespace caelestia::scheme
