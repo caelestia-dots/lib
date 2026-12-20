@@ -114,6 +114,7 @@ private slots:
         QCOMPARE(c.program, u"sudo"_s);
         QCOMPARE(c.arguments.first(), u"/usr/bin/pacman"_s);
         QVERIFY(!c.arguments.contains(u"--noconfirm"_s));
+        QVERIFY(!c.arguments.contains(u"--color"_s));
     }
 
     void environmentPacmanAuth() {
