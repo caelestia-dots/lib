@@ -18,15 +18,15 @@ void ConfigTheme::setTargetEnabled(QStringView target, bool enabled) const {
 }
 
 QString ConfigTheme::iconTheme() const {
-    return m_config->value(u"theme.iconTheme"_s).toString();
+    return m_config->value(u"theme.iconTheme").toString();
 }
 
 void ConfigTheme::setIconTheme(const QString& iconTheme) const {
-    m_config->setValue(u"theme.iconTheme"_s, iconTheme);
+    m_config->setValue(u"theme.iconTheme", iconTheme);
 }
 
 QString ConfigTheme::iconThemeLight() const {
-    auto val = m_config->value(u"theme.iconThemeLight"_s).toString();
+    auto val = m_config->value(u"theme.iconThemeLight").toString();
     if (!val.isEmpty())
         return val;
     if (const auto theme = iconTheme(); !theme.isEmpty())
@@ -35,11 +35,11 @@ QString ConfigTheme::iconThemeLight() const {
 }
 
 void ConfigTheme::setIconThemeLight(const QString& iconTheme) const {
-    m_config->setValue(u"theme.iconThemeLight"_s, iconTheme);
+    m_config->setValue(u"theme.iconThemeLight", iconTheme);
 }
 
 QString ConfigTheme::iconThemeDark() const {
-    auto val = m_config->value(u"theme.iconThemeDark"_s).toString();
+    auto val = m_config->value(u"theme.iconThemeDark").toString();
     if (!val.isEmpty())
         return val;
     if (const auto theme = iconTheme(); !theme.isEmpty())
@@ -48,15 +48,15 @@ QString ConfigTheme::iconThemeDark() const {
 }
 
 void ConfigTheme::setIconThemeDark(const QString& iconTheme) const {
-    m_config->setValue(u"theme.iconThemeDark"_s, iconTheme);
+    m_config->setValue(u"theme.iconThemeDark", iconTheme);
 }
 
 QString ConfigTheme::postHook() const {
-    return m_config->value(u"theme.postHook"_s).toString();
+    return m_config->value(u"theme.postHook").toString();
 }
 
 void ConfigTheme::setPostHook(const QString& hook) const {
-    m_config->setValue(u"theme.postHook"_s, hook);
+    m_config->setValue(u"theme.postHook", hook);
 }
 
 } // namespace caelestia::config

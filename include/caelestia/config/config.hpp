@@ -10,6 +10,7 @@
 
 #include "caelestia/config/apps.hpp"
 #include "caelestia/config/paths.hpp"
+#include "caelestia/config/scheme.hpp"
 #include "caelestia/config/theme.hpp"
 
 namespace caelestia::utils {
@@ -40,6 +41,7 @@ public:
     // Config options
     [[nodiscard]] const ConfigApps& apps() const;
     [[nodiscard]] const ConfigPaths& paths() const;
+    [[nodiscard]] const ConfigScheme& scheme() const;
     [[nodiscard]] const ConfigTheme& theme() const;
 
 private:
@@ -53,6 +55,7 @@ private:
 
     ConfigApps const m_apps;
     ConfigPaths const m_paths;
+    ConfigScheme const m_scheme;
     ConfigTheme const m_theme;
 
     std::unique_ptr<utils::FileWatcher> m_watcher;

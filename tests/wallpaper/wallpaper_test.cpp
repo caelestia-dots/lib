@@ -25,6 +25,8 @@ constexpr auto k_fixture = R"({"theme":{"targets":{
     "zed":false,"cava":false
 }}})";
 
+constexpr config::SmartSchemeOpts k_noSmart{ .mode = false, .flavour = false };
+
 QString saveImage(const QString& path, QRgb colour) {
     QImage image(8, 8, QImage::Format_RGB32);
     image.fill(colour);
@@ -147,13 +149,13 @@ private slots:
         const auto text = m_root.filePath(u"notes.txt"_s);
         writeFile(text, "hello");
 
-        auto future = wallpaper::set(text);
+        auto future = wallpaper::set(text, {});
         QVERIFY_THROWS_EXCEPTION(std::invalid_argument, future.waitForFinished());
         QVERIFY(!QFileInfo::exists(wallpaper::statePath()));
     }
 
     void setWritesStateAndDefaultScheme() {
-        wallpaper::set(m_blue).waitForFinished();
+        wallpaper::set(m_blue, {}).waitForFinished();
 
         QCOMPARE(readFile(wallpaper::statePath()), m_blue);
         QCOMPARE(wallpaper::currentWallpaper(), m_blue);
@@ -169,7 +171,7 @@ private slots:
         }
         QVERIFY(scheme::saveState(latte->data(scheme::Mode::Light).result()));
 
-        wallpaper::set(m_blue).waitForFinished();
+        wallpaper::set(m_blue, {}).waitForFinished();
 
         const auto data = loaded();
         QCOMPARE(data.name, u"catppuccin"_s);
@@ -182,7 +184,7 @@ private slots:
         QVERIFY(scheme::saveState(
             { .name = u"catppuccin"_s, .flavour = u"gone"_s, .mode = scheme::Mode::Light, .colours = seed.colours }));
 
-        wallpaper::set(m_blue).waitForFinished();
+        wallpaper::set(m_blue, {}).waitForFinished();
 
         auto data = loaded();
         QCOMPARE(data.name, u"catppuccin"_s);
@@ -191,7 +193,7 @@ private slots:
 
         QVERIFY(scheme::saveState(
             { .name = u"gone"_s, .flavour = u"gone"_s, .mode = scheme::Mode::Dark, .colours = seed.colours }));
-        wallpaper::set(m_blue).waitForFinished();
+        wallpaper::set(m_blue, {}).waitForFinished();
         data = loaded();
         QCOMPARE(data.name, seed.name);
         QCOMPARE(data.flavour, seed.flavour);
@@ -202,7 +204,7 @@ private slots:
         QVERIFY(scheme::saveState(
             { .name = u"dynamic"_s, .flavour = u"gone"_s, .mode = scheme::Mode::Light, .colours = seed.colours }));
 
-        wallpaper::set(m_blue, false).waitForFinished();
+        wallpaper::set(m_blue, k_noSmart).waitForFinished();
 
         const auto data = loaded();
         QCOMPARE(data.flavour, u"tonalspot"_s);
@@ -214,13 +216,13 @@ private slots:
         QVERIFY(scheme::saveState(
             { .name = u"dynamic"_s, .flavour = u"vibrant"_s, .mode = scheme::Mode::Light, .colours = seed.colours }));
 
-        wallpaper::set(m_blue).waitForFinished();
+        wallpaper::set(m_blue, {}).waitForFinished();
         auto data = loaded();
         QCOMPARE(data.name, u"dynamic"_s);
         QCOMPARE(data.flavour, u"tonalspot"_s);
         QCOMPARE(data.mode, scheme::Mode::Dark);
 
-        wallpaper::set(m_grey).waitForFinished();
+        wallpaper::set(m_grey, {}).waitForFinished();
         data = loaded();
         QCOMPARE(data.flavour, u"neutral"_s);
         QCOMPARE(data.mode, scheme::Mode::Light);
@@ -231,13 +233,37 @@ private slots:
         QVERIFY(scheme::saveState(
             { .name = u"dynamic"_s, .flavour = u"vibrant"_s, .mode = scheme::Mode::Light, .colours = seed.colours }));
 
-        wallpaper::set(m_blue, false).waitForFinished();
+        wallpaper::set(m_blue, k_noSmart).waitForFinished();
 
         const auto data = loaded();
         QCOMPARE(data.name, u"dynamic"_s);
         QCOMPARE(data.flavour, u"vibrant"_s);
         QCOMPARE(data.mode, scheme::Mode::Light);
         QVERIFY(data.colours.primary != seed.colours.primary);
+    }
+
+    void setKeepsModeWithoutSmartMode() {
+        const auto seed = scheme::defaultScheme().result();
+        QVERIFY(scheme::saveState(
+            { .name = u"dynamic"_s, .flavour = u"vibrant"_s, .mode = scheme::Mode::Light, .colours = seed.colours }));
+
+        wallpaper::set(m_blue, { .mode = false }).waitForFinished();
+
+        const auto data = loaded();
+        QCOMPARE(data.flavour, u"tonalspot"_s);
+        QCOMPARE(data.mode, scheme::Mode::Light);
+    }
+
+    void setKeepsFlavourWithoutSmartFlavour() {
+        const auto seed = scheme::defaultScheme().result();
+        QVERIFY(scheme::saveState(
+            { .name = u"dynamic"_s, .flavour = u"vibrant"_s, .mode = scheme::Mode::Light, .colours = seed.colours }));
+
+        wallpaper::set(m_blue, { .flavour = false }).waitForFinished();
+
+        const auto data = loaded();
+        QCOMPARE(data.flavour, u"vibrant"_s);
+        QCOMPARE(data.mode, scheme::Mode::Dark);
     }
 };
 
