@@ -228,6 +228,20 @@ private slots:
         QCOMPARE(data.mode, scheme::Mode::Light);
     }
 
+    void setKeepsDarkForBlackOnLightWallpaper() {
+        const auto seed = scheme::defaultScheme().result();
+        QVERIFY(scheme::saveState({ .name = u"dynamic-black"_s,
+            .flavour = u"vibrant"_s,
+            .mode = scheme::Mode::Dark,
+            .colours = seed.colours }));
+
+        wallpaper::set(m_grey, {}).waitForFinished();
+        const auto data = loaded();
+        QCOMPARE(data.name, u"dynamic-black"_s);
+        QCOMPARE(data.mode, scheme::Mode::Dark);
+        QCOMPARE(data.colours.surface, QColor(Qt::black));
+    }
+
     void setKeepsDynamicOptionsWithoutSmart() {
         const auto seed = scheme::defaultScheme().result();
         QVERIFY(scheme::saveState(

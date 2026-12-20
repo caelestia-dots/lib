@@ -61,7 +61,9 @@ QFuture<scheme::SchemeData> dynamicScheme(
                 flavour = scheme->flavour(choice.flavour);
             }
 
-            const auto mode = smart.mode ? choice.mode : state.mode;
+            auto mode = smart.mode ? choice.mode : state.mode;
+            if (!flavour->modes().contains(mode))
+                mode = flavour->defaultMode();
             return flavour->data(mode);
         })
         .unwrap();
