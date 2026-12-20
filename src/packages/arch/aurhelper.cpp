@@ -46,7 +46,9 @@ QStringList noColour(QStringList flags = {}) {
 }
 
 QStringList commonFlags(Mode mode) {
-    auto flags = noColour();
+    QStringList flags;
+    if (mode == Mode::Unattended)
+        flags = noColour();
     if (mode != Mode::Terminal)
         flags << u"--noconfirm"_s;
     return flags;
@@ -116,7 +118,8 @@ bool isLocalPackage(const QString& name) {
 
 QProcessEnvironment transactionEnvironment(Mode mode) {
     auto env = QProcessEnvironment::systemEnvironment();
-    env.insert(u"LC_ALL"_s, u"C"_s);
+    env.remove(u"LC_ALL"_s);
+    env.insert(u"LC_MESSAGES"_s, u"C"_s);
     env.insert(u"PACMAN_AUTH"_s, privilegeProgram(mode));
     return env;
 }

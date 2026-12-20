@@ -343,7 +343,7 @@ Server = file://%1/repo
         QVERIFY(output.contains(u"-S --needed -- foo"_s));
         QVERIFY(output.contains(u"-S --needed --asdeps -- bar baz"_s));
         QVERIFY(output.indexOf(u"-- foo"_s) < output.indexOf(u"--asdeps"_s));
-        QVERIFY(QFileInfo::exists(dir + u"/built-fsi---noconfirm"_s));
+        QVERIFY(QFileInfo::exists(dir + u"/built-fsi---noconfirm---nocolor"_s));
         QVERIFY(!QFileInfo::exists(dir + u"/built.pkg.tar.zst"_s));
         QCOMPARE(readFile(dir + u"/srcinfo.calls"_s), u"called\n"_s);
         QCOMPARE(readFile(dir + u"/auth"_s), u"pkexec"_s);

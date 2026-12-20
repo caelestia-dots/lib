@@ -72,6 +72,8 @@ std::unique_ptr<Transaction> buildLocal(Mode mode, const QString& dir) {
     auto arguments = QStringList{ u"-fsi"_s };
     if (mode != Mode::Terminal)
         arguments << u"--noconfirm"_s;
+    if (mode == Mode::Unattended)
+        arguments << u"--nocolor"_s;
 
     auto build = std::make_unique<ProcessTransaction>(
         u"makepkg"_s, arguments, transactionEnvironment(mode), mode != Mode::Unattended, dir);
