@@ -34,7 +34,7 @@ public:
     [[nodiscard]] QJsonValue value(QStringView path, const QJsonValue& fallback = QJsonValue::Undefined) const;
 
     void reload();
-    void watch();
+    const utils::FileWatcher& watch();
     bool setValue(QStringView path, const QJsonValue& value);
 
     // Config options
