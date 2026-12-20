@@ -6,13 +6,15 @@
 #include <qstringlist.h>
 #include <qstringview.h>
 
+#include <span>
+
 #include "caelestia/scheme/scheme.hpp"
 
 namespace caelestia::scheme {
 
 struct DynamicStyle {
     QStringView name;
-    QList<Mode> modes;
+    std::span<const Mode> modes;
     void (*adjust)(SchemeColours&, Mode);
 };
 

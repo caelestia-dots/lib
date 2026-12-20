@@ -67,22 +67,25 @@ constexpr auto k_variants = std::to_array<std::pair<DynamicVariant, QStringView>
     { DynamicVariant::Cmf, u"cmf" },
 });
 
-const auto k_styles = std::to_array<DynamicStyle>({
+constexpr std::array k_lightDark = { Mode::Light, Mode::Dark };
+constexpr std::array k_darkOnly = { Mode::Dark };
+
+constexpr auto k_styles = std::to_array<DynamicStyle>({
     {
         .name = u"dynamic",
-        .modes = { Mode::Light, Mode::Dark },
+        .modes = k_lightDark,
         .adjust =
             [](SchemeColours&, Mode) {
             },
     },
     {
         .name = u"dynamic-hard",
-        .modes = { Mode::Light, Mode::Dark },
+        .modes = k_lightDark,
         .adjust = hardenSurfaces,
     },
     {
         .name = u"dynamic-black",
-        .modes = { Mode::Dark },
+        .modes = k_darkOnly,
         .adjust = blackenSurfaces,
     },
 });
@@ -136,7 +139,7 @@ const DynamicStyle* DynamicScheme::findStyle(QStringView name) {
 
 QList<Mode> DynamicScheme::modes(const QString& flavour) const {
     Q_UNUSED(flavour);
-    return m_style.modes;
+    return { m_style.modes.begin(), m_style.modes.end() };
 }
 
 QFuture<SchemeData> DynamicScheme::load(const QString& flavour, Mode mode) const {
