@@ -9,7 +9,7 @@ class SchemeCache : public utils::BlobCache {
 public:
     static SchemeCache& instance();
 
-    static QString keyFor(QColor sourceColour, DynamicVariant flavour, Mode mode);
+    static QString keyFor(QStringView scheme, QColor sourceColour, DynamicVariant flavour, Mode mode);
 
 private:
     explicit SchemeCache();
