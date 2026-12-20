@@ -31,6 +31,25 @@ public:
         Edit,
     };
 
+    enum class Stage : quint8 {
+        PreInstallHooks,
+        PreUpdateHooks,
+        PreDisableHooks,
+        PreEnableHooks,
+        PrePackagesHooks,
+        InstallHelpers,
+        InstallPackages,
+        RemovePackages,
+        PostPackagesHooks,
+        PreFilesHooks,
+        InstallFiles,
+        PostFilesHooks,
+        PostDisableHooks,
+        PostEnableHooks,
+        PostInstallHooks,
+        PostUpdateHooks,
+    };
+
     Applier(Plan plan, std::shared_ptr<Source> source, State state, packages::Backend* backend, packages::Mode mode,
         Phase phase, QString statePath = dots::statePath(), QObject* parent = nullptr);
     ~Applier() override;
@@ -41,7 +60,7 @@ public:
     [[nodiscard]] const State& state() const;
 
 signals:
-    void stepStarted(const QString& title);
+    void stepStarted(caelestia::dots::Applier::Stage stage);
     void message(const QString& line);
     void finished(bool ok, const QString& error);
 
@@ -55,7 +74,7 @@ private:
     void save();
     void saveBestEffort() noexcept;
 
-    void runHooks(const QString& title, const QStringList& commands);
+    void runHooks(Stage stage, const QStringList& commands);
     void runTransaction(
         std::unique_ptr<packages::Transaction> transaction, std::function<void(packages::Transaction&)> onSuccess);
     void onTransactionFinished(bool ok, const std::function<void(packages::Transaction&)>& onSuccess);

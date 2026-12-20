@@ -79,7 +79,6 @@ void Applier::start() {
     const bool install = m_phase == Phase::Install;
     const bool edit = m_phase == Phase::Edit;
     const auto& hooks = m_plan.hooks;
-    const auto phaseName = install ? u"install"_s : u"update"_s;
     const auto phaseCommands = [&](const QStringList& installCommands, const QStringList& updateCommands) {
         if (edit)
             return QStringList{};
@@ -89,17 +88,17 @@ void Applier::start() {
         [this] {
             checkout();
         },
-        [this, phaseName, commands = phaseCommands(hooks.preInstall, hooks.preUpdate)] {
-            runHooks(u"Running pre-%1 hooks"_s.arg(phaseName), commands);
+        [this, install, commands = phaseCommands(hooks.preInstall, hooks.preUpdate)] {
+            runHooks(install ? Stage::PreInstallHooks : Stage::PreUpdateHooks, commands);
         },
         [this] {
-            runHooks(u"Running pre-disable hooks"_s, m_plan.transitions.preDisable);
+            runHooks(Stage::PreDisableHooks, m_plan.transitions.preDisable);
         },
         [this] {
-            runHooks(u"Running pre-enable hooks"_s, m_plan.transitions.preEnable);
+            runHooks(Stage::PreEnableHooks, m_plan.transitions.preEnable);
         },
         [this] {
-            runHooks(u"Running pre-packages hooks"_s, m_plan.hooks.prePackages);
+            runHooks(Stage::PrePackagesHooks, m_plan.hooks.prePackages);
         },
         [this] {
             announcePackagesSkipped();
@@ -117,28 +116,28 @@ void Applier::start() {
             removePackages();
         },
         [this] {
-            runHooks(u"Running post-packages hooks"_s, m_plan.hooks.postPackages);
+            runHooks(Stage::PostPackagesHooks, m_plan.hooks.postPackages);
         },
         [this] {
-            runHooks(u"Running pre-files hooks"_s, m_plan.hooks.preFiles);
+            runHooks(Stage::PreFilesHooks, m_plan.hooks.preFiles);
         },
         [this] {
             installFiles();
         },
         [this] {
-            runHooks(u"Running post-files hooks"_s, m_plan.hooks.postFiles);
+            runHooks(Stage::PostFilesHooks, m_plan.hooks.postFiles);
         },
         [this] {
-            runHooks(u"Running post-disable hooks"_s, m_plan.transitions.postDisable);
+            runHooks(Stage::PostDisableHooks, m_plan.transitions.postDisable);
         },
         [this] {
-            runHooks(u"Running post-enable hooks"_s, m_plan.transitions.postEnable);
+            runHooks(Stage::PostEnableHooks, m_plan.transitions.postEnable);
         },
         [this] {
             recordRevision();
         },
-        [this, phaseName, commands = phaseCommands(hooks.postInstall, hooks.postUpdate)] {
-            runHooks(u"Running post-%1 hooks"_s.arg(phaseName), commands);
+        [this, install, commands = phaseCommands(hooks.postInstall, hooks.postUpdate)] {
+            runHooks(install ? Stage::PostInstallHooks : Stage::PostUpdateHooks, commands);
         },
     };
 
@@ -220,11 +219,11 @@ void Applier::saveBestEffort() noexcept {
     }
 }
 
-void Applier::runHooks(const QString& title, const QStringList& commands) {
+void Applier::runHooks(Stage stage, const QStringList& commands) {
     if (commands.isEmpty())
         return;
 
-    emit stepStarted(title);
+    emit stepStarted(stage);
     if (!m_running)
         return;
 
@@ -280,7 +279,7 @@ void Applier::installHelpers() {
     if (!packagesActive() || m_plan.aurHelpersToInstall.isEmpty())
         return;
 
-    emit stepStarted(u"Installing AUR helper"_s);
+    emit stepStarted(Stage::InstallHelpers);
     if (!m_running)
         return;
 
@@ -312,7 +311,7 @@ void Applier::installPackages() {
     if (!packagesActive() || m_plan.packagesToInstall.isEmpty())
         return;
 
-    emit stepStarted(u"Installing packages"_s);
+    emit stepStarted(Stage::InstallPackages);
     if (!m_running)
         return;
 
@@ -367,7 +366,7 @@ void Applier::removePackages() {
     if (!packagesActive() || m_plan.packagesToRemove.isEmpty())
         return;
 
-    emit stepStarted(u"Removing packages"_s);
+    emit stepStarted(Stage::RemovePackages);
     if (!m_running)
         return;
 
@@ -446,7 +445,7 @@ void Applier::installFiles() {
     const bool hasWork = !(m_plan.place.isEmpty() && m_plan.conflicts.isEmpty() && m_plan.deletedChanged.isEmpty() &&
                            m_plan.deletes.isEmpty());
     if (hasWork) {
-        emit stepStarted(u"Installing configs"_s);
+        emit stepStarted(Stage::InstallFiles);
         if (!m_running)
             return;
     }
