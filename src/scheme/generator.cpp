@@ -6,6 +6,8 @@
 
 #include <array>
 
+#include "styles.hpp"
+
 namespace caelestia::scheme {
 
 namespace {
@@ -291,6 +293,33 @@ SchemeColours generate(QColor sourceColour, DynamicVariant flavour, Mode mode) {
 #undef TERM
 #undef NAMED
 #undef K_COLOUR
+}
+
+void hardenSurfaces(SchemeColours& colours, Mode mode) {
+    const auto shift = [mode](QColor& colour, qreal darkAmount) {
+        const Argb argb(colour.rgba());
+        colour = QColor::fromRgba((mode == Mode::Light ? lighten(argb, 0.4) : darken(argb, darkAmount)).value());
+    };
+
+    for (auto* const colour : {
+             &colours.background,
+             &colours.surface,
+             &colours.surfaceDim,
+             &colours.surfaceBright,
+             &colours.surfaceContainerLowest,
+             &colours.surfaceContainerLow,
+             &colours.surfaceContainer,
+             &colours.surfaceContainerHigh,
+             &colours.surfaceContainerHighest,
+         })
+        shift(*colour, 0.8);
+    shift(colours.term0, 0.9);
+}
+
+void blackenSurfaces(SchemeColours& colours, Mode mode) {
+    hardenSurfaces(colours, mode);
+    colours.surface = QColor(Qt::black);
+    colours.background = QColor(Qt::black);
 }
 
 } // namespace caelestia::scheme

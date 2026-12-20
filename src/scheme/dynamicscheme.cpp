@@ -13,6 +13,7 @@
 #include "colournames.hpp"
 #include "logging.hpp"
 #include "schemecache.hpp"
+#include "styles.hpp"
 
 namespace caelestia::scheme {
 
@@ -73,6 +74,16 @@ const auto k_styles = std::to_array<DynamicStyle>({
         .adjust =
             [](SchemeColours&, Mode) {
             },
+    },
+    {
+        .name = u"dynamic-hard",
+        .modes = { Mode::Light, Mode::Dark },
+        .adjust = hardenSurfaces,
+    },
+    {
+        .name = u"dynamic-black",
+        .modes = { Mode::Dark },
+        .adjust = blackenSurfaces,
     },
 });
 

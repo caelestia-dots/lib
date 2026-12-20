@@ -78,6 +78,37 @@ SchemeData dataFor(const QString& name, const QString& flavour, Mode mode) {
     return flavourFor(Scheme::forName(name).result(), flavour).data(mode).result();
 }
 
+SchemeData styleData(const QString& name, Mode mode) {
+    return flavourFor(Scheme::forColour(name, k_sourceColour), u"tonalspot"_s).data(mode).result();
+}
+
+void verifyHardSurfaces(Mode mode) {
+    const auto base = generate(k_sourceColour, DynamicVariant::TonalSpot, mode);
+    const auto hard = styleData(u"dynamic-hard"_s, mode).colours;
+    const float extreme = mode == Mode::Dark ? 0.0F : 1.0F;
+    const std::array fields = {
+        &SchemeColours::background,
+        &SchemeColours::surface,
+        &SchemeColours::surfaceDim,
+        &SchemeColours::surfaceBright,
+        &SchemeColours::surfaceContainerLowest,
+        &SchemeColours::surfaceContainerLow,
+        &SchemeColours::surfaceContainer,
+        &SchemeColours::surfaceContainerHigh,
+        &SchemeColours::surfaceContainerHighest,
+        &SchemeColours::term0,
+    };
+    for (const auto field : fields) {
+        const auto before = (base.*field).lightnessF();
+        const auto after = (hard.*field).lightnessF();
+        if (qFuzzyCompare(before, extreme))
+            continue;
+        QVERIFY(mode == Mode::Dark ? after < before : after > before);
+    }
+    QCOMPARE(hard.primary, base.primary);
+    QCOMPARE(hard.onSurface, base.onSurface);
+}
+
 } // namespace
 
 class TestScheme : public QObject {
@@ -360,7 +391,28 @@ private slots:
         QVERIFY(allColours(data.colours) != allColours(generate(k_sourceColour, k_variant, k_mode)));
     }
 
-    void dynamicNamesListsDynamic() { QCOMPARE(Scheme::dynamicNames(), QStringList{ u"dynamic"_s }); }
+    void dynamicNamesListsAllStyles() {
+        QCOMPARE(Scheme::dynamicNames(), (QStringList{ u"dynamic"_s, u"dynamic-hard"_s, u"dynamic-black"_s }));
+    }
+
+    void hardDarkensSurfacesInDark() { verifyHardSurfaces(Mode::Dark); }
+
+    void hardLightensSurfacesInLight() { verifyHardSurfaces(Mode::Light); }
+
+    void blackIsDarkOnly() {
+        const auto scheme = Scheme::forColour(u"dynamic-black"_s, k_sourceColour);
+        for (const auto& [variant, name] : k_variantNames)
+            QCOMPARE(flavourFor(scheme, name.toString()).modes(), QList<Mode>{ Mode::Dark });
+    }
+
+    void blackHasPureBlackSurface() {
+        const auto hard = styleData(u"dynamic-hard"_s, Mode::Dark).colours;
+        const auto black = styleData(u"dynamic-black"_s, Mode::Dark).colours;
+        QCOMPARE(black.surface, QColor(Qt::black));
+        QCOMPARE(black.background, QColor(Qt::black));
+        QCOMPARE(black.surfaceContainer, hard.surfaceContainer);
+        QCOMPARE(black.term0, hard.term0);
+    }
 
     void forColourRejectsNonDynamicName() { QVERIFY(!Scheme::forColour(u"catppuccin"_s, k_sourceColour)); }
 
