@@ -285,15 +285,15 @@ private slots:
         QCOMPARE(errorOf(await(future)), ipc::Error::Cancelled);
     }
 
-    void secondScreenshotIsBusy() {
+    void secondScreenshotCancels() {
         auto first = shoot(false);
         QTRY_VERIFY(m_screenshot);
 
         auto second = shoot(false);
-        QCOMPARE(errorOf(await(second)), ipc::Error::Busy);
-
-        m_screenshot->reject();
+        QCOMPARE(errorOf(await(second)), ipc::Error::Cancelled);
         QCOMPARE(errorOf(await(first)), ipc::Error::Cancelled);
+
+        QTRY_VERIFY(m_screenshot.isNull());
     }
 
     void screenshotWhilePickingIsBusy() {

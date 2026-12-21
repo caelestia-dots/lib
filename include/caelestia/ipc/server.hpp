@@ -19,6 +19,7 @@ class Request : public QObject {
 
 public:
     Q_INVOKABLE void reject(caelestia::ipc::Error error = Error::Cancelled);
+    void cancel();
 
 signals:
     void cancelled();
