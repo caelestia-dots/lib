@@ -18,3 +18,7 @@ jobs:
     uses: caelestia-dots/.github/.github/workflows/release.yml@main
     with:
       package: lib
+      publish-aur: true
+      dependents: '["cli", "shell"]'
+    secrets:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
