@@ -259,9 +259,9 @@ private slots:
     }
 
     void unreadableCustomFallsBackToBundled() {
-        const auto dir = caelestia::config::ConfigPaths::customSchemesDir() + u"/nord/medium"_s;
+        const auto dir = caelestia::config::ConfigPaths::customSchemesDir() + u"/nord/default"_s;
         QVERIFY(QDir().mkpath(dir + u"/dark.txt"_s));
-        const auto data = dataFor(u"nord"_s, u"medium"_s, Mode::Dark);
+        const auto data = dataFor(u"nord"_s, u"default"_s, Mode::Dark);
         QCOMPARE(data.colours.background, QColor::fromRgba(0xFF2E3440));
     }
 
