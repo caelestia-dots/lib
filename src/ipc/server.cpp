@@ -43,6 +43,14 @@ void Request::reject(Error error) {
     reply(error);
 }
 
+void Request::cancel() {
+    if (m_done)
+        return;
+
+    reply(Error::Cancelled);
+    emit cancelled();
+}
+
 void Request::reply(const Response& response) {
     if (std::exchange(m_done, true))
         return;
@@ -215,6 +223,13 @@ void Server::dispatch(QLocalSocket* socket) {
             emit pickRegionRequested(m_pendingPick);
         },
         [this, socket](const protocol::Screenshot& sc) {
+            if (m_pendingScreenshot && sc.region.isEmpty() && m_pendingScreenshot->region().isEmpty() &&
+                sc.annotate == m_pendingScreenshot->annotate()) {
+                m_pendingScreenshot->cancel();
+                answer(socket, Error::Cancelled);
+                return;
+            }
+
             if (m_pendingPick || m_pendingScreenshot) {
                 qCDebug(lcIpc) << "Rejecting screenshot: busy";
                 answer(socket, Error::Busy);
