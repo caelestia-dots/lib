@@ -52,7 +52,7 @@ QByteArray coloursToBytes(const SchemeColours& colours) {
 }
 
 constexpr int k_maxSize = 1024 * 1024;
-constexpr int k_cacheVersion = 4;
+constexpr int k_cacheVersion = 5;
 
 constexpr auto k_variants = std::to_array<std::pair<DynamicVariant, QStringView>>({
     { DynamicVariant::Monochrome, u"monochrome" },
