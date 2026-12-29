@@ -19,7 +19,7 @@ public:
     [[nodiscard]] static std::shared_ptr<Scheme> open(const QStringList& roots, const QString& name);
     [[nodiscard]] static QString key(const QString& flavour, Mode mode);
 
-    FileScheme(QString name, QStringList flavours, Paths paths);
+    FileScheme(QString name, QStringList flavours, QString defaultFlavour, Paths paths);
 
 private:
     const Paths m_paths;

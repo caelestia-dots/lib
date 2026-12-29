@@ -179,9 +179,10 @@ QFuture<SchemeData> Flavour::data(Mode mode) const {
     return m_scheme->load(m_name, mode);
 }
 
-Scheme::Scheme(QString name, QStringList flavours)
+Scheme::Scheme(QString name, QStringList flavours, QString defaultFlavour)
     : m_name(std::move(name))
-    , m_flavours(std::move(flavours)) {}
+    , m_flavours(std::move(flavours))
+    , m_defaultFlavour(std::move(defaultFlavour)) {}
 
 QFuture<QList<std::shared_ptr<Scheme>>> Scheme::all() {
     return QtFuture::makeReadyVoidFuture().then(QtFuture::Launch::Async, [] {
@@ -245,7 +246,7 @@ QList<Flavour> Scheme::flavours() const {
 }
 
 Flavour Scheme::defaultFlavour() const {
-    return flavour(u"default"_s).value_or(Flavour(shared_from_this(), m_flavours.first()));
+    return { shared_from_this(), m_defaultFlavour };
 }
 
 std::optional<Flavour> Scheme::flavour(const QString& name) const {

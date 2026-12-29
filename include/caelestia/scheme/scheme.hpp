@@ -191,7 +191,7 @@ public:
     [[nodiscard]] std::optional<Flavour> flavour(const QString& name) const;
 
 protected:
-    Scheme(QString name, QStringList flavours);
+    Scheme(QString name, QStringList flavours, QString defaultFlavour);
 
 private:
     friend class Flavour;
@@ -201,6 +201,7 @@ private:
 
     const QString m_name;
     const QStringList m_flavours;
+    const QString m_defaultFlavour;
 };
 
 } // namespace caelestia::scheme

@@ -117,7 +117,7 @@ QStringList variantNames() {
 } // namespace
 
 DynamicScheme::DynamicScheme(const DynamicStyle& style, QColor colour)
-    : Scheme(style.name.toString(), variantNames())
+    : Scheme(style.name.toString(), variantNames(), toString(DynamicVariant::TonalSpot))
     , m_style(style)
     , m_colour(colour) {}
 
