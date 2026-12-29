@@ -198,7 +198,7 @@ private slots:
     }
 
     void allListsBundledAndCustom() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"listed"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"listed"_s, u"custom"_s);
         QVERIFY(QDir().mkpath(caelestia::config::ConfigPaths::customSchemesDir() + u"/empty/custom"_s));
 
         const auto schemes = Scheme::all().result();
@@ -213,7 +213,7 @@ private slots:
     }
 
     void allSnapshotsCatalogue() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"snapshot"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"snapshot"_s, u"custom"_s);
         const auto schemes = Scheme::all().result();
         QVERIFY(names(schemes).contains(u"snapshot"_s));
         QVERIFY(QDir(caelestia::config::ConfigPaths::customSchemesDir() + u"/snapshot"_s).removeRecursively());
@@ -222,9 +222,9 @@ private slots:
     }
 
     void customSchemeLoads() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"mine"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"mine"_s, u"custom"_s);
         const auto custom = dataFor(u"mine"_s, u"custom"_s, Mode::Dark);
-        const auto bundled = dataFor(u"dracula"_s, u"medium"_s, Mode::Dark);
+        const auto bundled = dataFor(u"dracula"_s, u"default"_s, Mode::Dark);
         QCOMPARE(custom.name, u"mine"_s);
         QCOMPARE(custom.flavour, u"custom"_s);
         QCOMPARE(custom.mode, Mode::Dark);
@@ -232,7 +232,7 @@ private slots:
     }
 
     void customSchemeMissingModeThrows() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"darkonly"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"darkonly"_s, u"custom"_s);
         const auto scheme = Scheme::forName(u"darkonly"_s).result();
         QVERIFY(scheme);
         const auto flavour = flavourFor(scheme, u"custom"_s);
@@ -242,15 +242,15 @@ private slots:
     }
 
     void customSchemeOverridesBundled() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"caelestia"_s, u"default"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"caelestia"_s, u"default"_s);
         const auto data = dataFor(u"caelestia"_s, u"default"_s, Mode::Dark);
-        const auto dracula = dataFor(u"dracula"_s, u"medium"_s, Mode::Dark);
+        const auto dracula = dataFor(u"dracula"_s, u"default"_s, Mode::Dark);
         QCOMPARE(allColours(data.colours), allColours(dracula.colours));
         QCOMPARE(dataFor(u"caelestia"_s, u"default"_s, Mode::Light).colours.background, QColor::fromRgba(0xFFF6FAF9));
     }
 
     void customFlavourMergesIntoBundled() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"gruvbox"_s, u"extra"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"gruvbox"_s, u"extra"_s);
         const auto scheme = Scheme::forName(u"gruvbox"_s).result();
         QVERIFY(scheme);
         QCOMPARE(names(scheme->flavours()), (QStringList{ u"extra"_s, u"hard"_s, u"medium"_s, u"soft"_s }));
@@ -268,7 +268,7 @@ private slots:
     void customSchemeParsing() {
         const auto dir = caelestia::config::ConfigPaths::customSchemesDir() + u"/handwritten/custom"_s;
         QVERIFY(QDir().mkpath(dir));
-        QVERIFY(QFile::copy(u":/schemes/dracula/medium/dark.txt"_s, dir + u"/dark.txt"_s));
+        QVERIFY(QFile::copy(u":/schemes/dracula/default/dark.txt"_s, dir + u"/dark.txt"_s));
         QFile file(dir + u"/dark.txt"_s);
         QVERIFY(file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner));
         QVERIFY(file.open(QIODevice::Append | QIODevice::Text));
@@ -281,7 +281,7 @@ private slots:
         file.close();
 
         const auto data = dataFor(u"handwritten"_s, u"custom"_s, Mode::Dark);
-        const auto dracula = dataFor(u"dracula"_s, u"medium"_s, Mode::Dark);
+        const auto dracula = dataFor(u"dracula"_s, u"default"_s, Mode::Dark);
         QCOMPARE(data.colours.background, QColor::fromRgba(0xFF112233));
         QCOMPARE(data.colours.onBackground, QColor::fromRgba(0xFF445566));
         QCOMPARE(data.colours.primary, QColor::fromRgba(0xFFABCDEF));
