@@ -245,7 +245,7 @@ QList<Flavour> Scheme::flavours() const {
 }
 
 Flavour Scheme::defaultFlavour() const {
-    return { shared_from_this(), m_flavours.first() };
+    return flavour(u"default"_s).value_or(Flavour(shared_from_this(), m_flavours.first()));
 }
 
 std::optional<Flavour> Scheme::flavour(const QString& name) const {
