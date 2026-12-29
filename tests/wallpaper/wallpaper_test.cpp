@@ -188,7 +188,7 @@ private slots:
 
         auto data = loaded();
         QCOMPARE(data.name, u"catppuccin"_s);
-        QCOMPARE(data.flavour, u"frappe"_s);
+        QCOMPARE(data.flavour, u"mocha"_s);
         QCOMPARE(data.mode, scheme::Mode::Dark);
 
         QVERIFY(scheme::saveState(

@@ -16,22 +16,22 @@ using m3colours::Argb;
 using m3colours::Hct;
 
 constexpr std::array k_gruvboxLight = {
-    0xFFFDF9F3,
-    0xFFFF6188,
-    0xFFA9DC76,
-    0xFFFC9867,
-    0xFFFFD866,
-    0xFFF47FD4,
-    0xFF78DCE8,
-    0xFF333034,
-    0xFF121212,
-    0xFFFF6188,
-    0xFFA9DC76,
-    0xFFFC9867,
-    0xFFFFD866,
-    0xFFF47FD4,
-    0xFF78DCE8,
-    0xFF333034,
+    0xFFFBF1C7,
+    0xFFCC241D,
+    0xFF98971A,
+    0xFFD79921,
+    0xFF458588,
+    0xFFB16286,
+    0xFF689D6A,
+    0xFF7C6F64,
+    0xFF928374,
+    0xFF9D0006,
+    0xFF79740E,
+    0xFFB57614,
+    0xFF076678,
+    0xFF8F3F71,
+    0xFF427B58,
+    0xFF3C3836,
 };
 constexpr std::array k_gruvboxDark = {
     0xFF282828,
@@ -186,7 +186,8 @@ SchemeColours generate(QColor sourceColour, DynamicVariant flavour, Mode mode) {
 
 #define COLOUR(name) .name = QColor::fromRgba(adjustNeutral(scheme.name(), flavour).value())
 #define TERM(i)                                                                                                        \
-    .term##i = adjusted(Argb{ termRef[i] }, paletteColour, flavour, mode, (i < 8 ? 0.35 : 0.2) * (isDark ? 1.0 : -1.0))
+    .term##i = adjusted(                                                                                               \
+        Argb{ termRef[i] }, paletteColour, flavour, mode, ((i < 8) == isDark ? 0.35 : 0.2) * (isDark ? 1.0 : -1.0))
 #define NAMED(name, i) .name = adjusted(Argb{ namedRef[i] }, paletteColour, flavour, mode, isDark ? 0.05 : -0.2)
 #define K_COLOUR(name, i)                                                                                              \
     .name = adjusted(Argb{ k_kColours[i] }, primary, flavour, mode, 0.1),                                              \

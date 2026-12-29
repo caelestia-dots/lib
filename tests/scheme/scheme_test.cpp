@@ -124,6 +124,14 @@ private:
         QVERIFY(QFile::copy(source, dir + u"/dark.txt"_s));
     }
 
+    void writeDefaultFlavour(const QString& name, const QByteArray& contents) {
+        const auto dir = caelestia::config::ConfigPaths::customSchemesDir() + u'/' + name;
+        QVERIFY(QDir().mkpath(dir));
+        QFile file(dir + u"/default.txt"_s);
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Text));
+        file.write(contents);
+    }
+
 private slots:
 
     void initTestCase() {
@@ -137,6 +145,8 @@ private slots:
         m_path = m_root.filePath(u"wallpaper.png"_s);
         QVERIFY(image.save(m_path));
     }
+
+    void cleanup() { QDir(caelestia::config::ConfigPaths::customSchemesDir()).removeRecursively(); }
 
     void bundledSchemeLoads() {
         const auto scheme = Scheme::forName(u"caelestia"_s).result();
@@ -166,7 +176,7 @@ private slots:
         QDirIterator it(u":/schemes"_s, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QFileInfo info(it.next());
-            if (!info.isFile())
+            if (!info.isFile() || info.fileName() == u"default.txt")
                 continue;
 
             const auto parts = info.path().split(u'/', Qt::SkipEmptyParts);
@@ -198,7 +208,7 @@ private slots:
     }
 
     void allListsBundledAndCustom() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"listed"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"listed"_s, u"custom"_s);
         QVERIFY(QDir().mkpath(caelestia::config::ConfigPaths::customSchemesDir() + u"/empty/custom"_s));
 
         const auto schemes = Scheme::all().result();
@@ -213,7 +223,7 @@ private slots:
     }
 
     void allSnapshotsCatalogue() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"snapshot"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"snapshot"_s, u"custom"_s);
         const auto schemes = Scheme::all().result();
         QVERIFY(names(schemes).contains(u"snapshot"_s));
         QVERIFY(QDir(caelestia::config::ConfigPaths::customSchemesDir() + u"/snapshot"_s).removeRecursively());
@@ -222,9 +232,9 @@ private slots:
     }
 
     void customSchemeLoads() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"mine"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"mine"_s, u"custom"_s);
         const auto custom = dataFor(u"mine"_s, u"custom"_s, Mode::Dark);
-        const auto bundled = dataFor(u"dracula"_s, u"medium"_s, Mode::Dark);
+        const auto bundled = dataFor(u"dracula"_s, u"default"_s, Mode::Dark);
         QCOMPARE(custom.name, u"mine"_s);
         QCOMPARE(custom.flavour, u"custom"_s);
         QCOMPARE(custom.mode, Mode::Dark);
@@ -232,7 +242,7 @@ private slots:
     }
 
     void customSchemeMissingModeThrows() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"darkonly"_s, u"custom"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"darkonly"_s, u"custom"_s);
         const auto scheme = Scheme::forName(u"darkonly"_s).result();
         QVERIFY(scheme);
         const auto flavour = flavourFor(scheme, u"custom"_s);
@@ -242,15 +252,15 @@ private slots:
     }
 
     void customSchemeOverridesBundled() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"caelestia"_s, u"default"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"caelestia"_s, u"default"_s);
         const auto data = dataFor(u"caelestia"_s, u"default"_s, Mode::Dark);
-        const auto dracula = dataFor(u"dracula"_s, u"medium"_s, Mode::Dark);
+        const auto dracula = dataFor(u"dracula"_s, u"default"_s, Mode::Dark);
         QCOMPARE(allColours(data.colours), allColours(dracula.colours));
         QCOMPARE(dataFor(u"caelestia"_s, u"default"_s, Mode::Light).colours.background, QColor::fromRgba(0xFFF6FAF9));
     }
 
     void customFlavourMergesIntoBundled() {
-        installCustomScheme(u":/schemes/dracula/medium/dark.txt"_s, u"gruvbox"_s, u"extra"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"gruvbox"_s, u"extra"_s);
         const auto scheme = Scheme::forName(u"gruvbox"_s).result();
         QVERIFY(scheme);
         QCOMPARE(names(scheme->flavours()), (QStringList{ u"extra"_s, u"hard"_s, u"medium"_s, u"soft"_s }));
@@ -259,16 +269,16 @@ private slots:
     }
 
     void unreadableCustomFallsBackToBundled() {
-        const auto dir = caelestia::config::ConfigPaths::customSchemesDir() + u"/nord/medium"_s;
+        const auto dir = caelestia::config::ConfigPaths::customSchemesDir() + u"/nord/default"_s;
         QVERIFY(QDir().mkpath(dir + u"/dark.txt"_s));
-        const auto data = dataFor(u"nord"_s, u"medium"_s, Mode::Dark);
+        const auto data = dataFor(u"nord"_s, u"default"_s, Mode::Dark);
         QCOMPARE(data.colours.background, QColor::fromRgba(0xFF2E3440));
     }
 
     void customSchemeParsing() {
         const auto dir = caelestia::config::ConfigPaths::customSchemesDir() + u"/handwritten/custom"_s;
         QVERIFY(QDir().mkpath(dir));
-        QVERIFY(QFile::copy(u":/schemes/dracula/medium/dark.txt"_s, dir + u"/dark.txt"_s));
+        QVERIFY(QFile::copy(u":/schemes/dracula/default/dark.txt"_s, dir + u"/dark.txt"_s));
         QFile file(dir + u"/dark.txt"_s);
         QVERIFY(file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner));
         QVERIFY(file.open(QIODevice::Append | QIODevice::Text));
@@ -281,7 +291,7 @@ private slots:
         file.close();
 
         const auto data = dataFor(u"handwritten"_s, u"custom"_s, Mode::Dark);
-        const auto dracula = dataFor(u"dracula"_s, u"medium"_s, Mode::Dark);
+        const auto dracula = dataFor(u"dracula"_s, u"default"_s, Mode::Dark);
         QCOMPARE(data.colours.background, QColor::fromRgba(0xFF112233));
         QCOMPARE(data.colours.onBackground, QColor::fromRgba(0xFF445566));
         QCOMPARE(data.colours.primary, QColor::fromRgba(0xFFABCDEF));
@@ -313,7 +323,7 @@ private slots:
         file.close();
 
         const auto data = dataFor(u"onedark"_s, u"default"_s, Mode::Dark);
-        QCOMPARE(data.colours.background, QColor::fromRgba(0xFF121317));
+        QCOMPARE(data.colours.background, QColor::fromRgba(0xFF282C34));
     }
 
     void namedColoursMatchStruct() {
@@ -421,13 +431,62 @@ private slots:
                 SchemeCache::keyFor(u"dynamic-hard", k_sourceColour, DynamicVariant::TonalSpot, Mode::Dark));
     }
 
+    void defaultFlavourPrefersDefault() {
+        const auto scheme = Scheme::forName(u"onedark"_s).result();
+        QVERIFY(scheme);
+        QVERIFY(scheme->flavours().constFirst().name() != u"default"_s);
+        QCOMPARE(scheme->defaultFlavour().name(), u"default"_s);
+    }
+
     void defaultFlavourAndMode() {
         const auto scheme = Scheme::forName(u"catppuccin"_s).result();
         QVERIFY(scheme);
-        QCOMPARE(scheme->defaultFlavour().name(), scheme->flavours().constFirst().name());
+        QCOMPARE(scheme->defaultFlavour().name(), u"mocha"_s);
         QCOMPARE(flavourFor(scheme, u"mocha"_s).defaultMode(), Mode::Dark);
         QCOMPARE(flavourFor(scheme, u"latte"_s).defaultMode(), Mode::Light);
-        QCOMPARE(Scheme::forColour(u"dynamic"_s, k_sourceColour)->defaultFlavour().defaultMode(), Mode::Dark);
+
+        const auto dynamic = Scheme::forColour(u"dynamic"_s, k_sourceColour);
+        QCOMPARE(dynamic->defaultFlavour().name(), u"tonalspot"_s);
+        QCOMPARE(dynamic->defaultFlavour().defaultMode(), Mode::Dark);
+    }
+
+    void bundledDefaultFlavours_data() {
+        QTest::addColumn<QString>("flavour");
+        QTest::newRow("catppuccin") << u"mocha"_s;
+        QTest::newRow("darkgreen") << u"medium"_s;
+        QTest::newRow("everforest") << u"medium"_s;
+        QTest::newRow("gruvbox") << u"medium"_s;
+        QTest::newRow("rosepine") << u"main"_s;
+        QTest::newRow("tokyonight") << u"night"_s;
+    }
+
+    void bundledDefaultFlavours() {
+        QFETCH(const QString, flavour);
+        const auto scheme = Scheme::forName(QString::fromLatin1(QTest::currentDataTag())).result();
+        QVERIFY(scheme);
+        QCOMPARE(scheme->defaultFlavour().name(), flavour);
+    }
+
+    void customDefaultFlavourOverridesBundled() {
+        writeDefaultFlavour(u"catppuccin"_s, "latte\n");
+        const auto scheme = Scheme::forName(u"catppuccin"_s).result();
+        QVERIFY(scheme);
+        QCOMPARE(scheme->defaultFlavour().name(), u"latte"_s);
+    }
+
+    void unknownCustomDefaultFlavourFallsBackToBundled() {
+        writeDefaultFlavour(u"catppuccin"_s, "missing\n");
+        const auto scheme = Scheme::forName(u"catppuccin"_s).result();
+        QVERIFY(scheme);
+        QCOMPARE(scheme->defaultFlavour().name(), u"mocha"_s);
+    }
+
+    void defaultFlavourFallsBackToFirst() {
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"nodefault"_s, u"b"_s);
+        installCustomScheme(u":/schemes/dracula/default/dark.txt"_s, u"nodefault"_s, u"a"_s);
+        const auto scheme = Scheme::forName(u"nodefault"_s).result();
+        QVERIFY(scheme);
+        QCOMPARE(scheme->defaultFlavour().name(), u"a"_s);
     }
 
     void stateRoundTrips() {
@@ -438,7 +497,7 @@ private slots:
         QCOMPARE(json[u"name"_s].toString(), u"catppuccin"_s);
         QCOMPARE(json[u"flavour"_s].toString(), u"mocha"_s);
         QCOMPARE(json[u"mode"_s].toString(), u"dark"_s);
-        QCOMPARE(json[u"colours"_s][u"primary"_s].toString(), u"c2c1ff"_s);
+        QCOMPARE(json[u"colours"_s][u"primary"_s].toString(), u"cba6f7"_s);
 
         const auto loaded = loadState();
         if (!loaded)

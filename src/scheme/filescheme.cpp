@@ -80,6 +80,21 @@ SchemeData parseScheme(const QStringList& paths, const QString& name, const QStr
     throw std::invalid_argument(u"No valid scheme among: %1"_s.arg(paths.join(u", ")).toStdString());
 }
 
+QString findDefaultFlavour(const QStringList& roots, const QString& name, const QStringList& flavours) {
+    for (const auto& root : roots) {
+        const auto path = u"%1/%2/default.txt"_s.arg(root, name);
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+            continue;
+
+        const auto flavour = QString::fromUtf8(file.readAll()).trimmed();
+        if (flavours.contains(flavour))
+            return flavour;
+        qCWarning(lcScheme) << "Unknown default flavour" << flavour << "in" << path;
+    }
+    return flavours.contains(u"default"_s) ? u"default"_s : flavours.first();
+}
+
 } // namespace
 
 QString FileScheme::key(const QString& flavour, Mode mode) {
@@ -108,11 +123,12 @@ std::shared_ptr<Scheme> FileScheme::open(const QStringList& roots, const QString
 
     QStringList flavours(flavourSet.cbegin(), flavourSet.cend());
     std::ranges::sort(flavours);
-    return std::make_shared<FileScheme>(name, std::move(flavours), std::move(paths));
+    auto defaultFlavour = findDefaultFlavour(roots, name, flavours);
+    return std::make_shared<FileScheme>(name, std::move(flavours), std::move(defaultFlavour), std::move(paths));
 }
 
-FileScheme::FileScheme(QString name, QStringList flavours, Paths paths)
-    : Scheme(std::move(name), std::move(flavours))
+FileScheme::FileScheme(QString name, QStringList flavours, QString defaultFlavour, Paths paths)
+    : Scheme(std::move(name), std::move(flavours), std::move(defaultFlavour))
     , m_paths(std::move(paths)) {}
 
 QList<Mode> FileScheme::modes(const QString& flavour) const {
