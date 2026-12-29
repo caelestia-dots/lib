@@ -313,7 +313,7 @@ private slots:
         file.close();
 
         const auto data = dataFor(u"onedark"_s, u"default"_s, Mode::Dark);
-        QCOMPARE(data.colours.background, QColor::fromRgba(0xFF121317));
+        QCOMPARE(data.colours.background, QColor::fromRgba(0xFF282C34));
     }
 
     void namedColoursMatchStruct() {
@@ -419,6 +419,13 @@ private slots:
     void cacheKeyIncludesSchemeName() {
         QVERIFY(SchemeCache::keyFor(u"dynamic", k_sourceColour, DynamicVariant::TonalSpot, Mode::Dark) !=
                 SchemeCache::keyFor(u"dynamic-hard", k_sourceColour, DynamicVariant::TonalSpot, Mode::Dark));
+    }
+
+    void defaultFlavourPrefersDefault() {
+        const auto scheme = Scheme::forName(u"onedark"_s).result();
+        QVERIFY(scheme);
+        QVERIFY(scheme->flavours().constFirst().name() != u"default"_s);
+        QCOMPARE(scheme->defaultFlavour().name(), u"default"_s);
     }
 
     void defaultFlavourAndMode() {
