@@ -3,9 +3,12 @@
 #include <qdir.h>
 #include <qfile.h>
 #include <qfileinfo.h>
+#include <qlist.h>
 #include <qprocess.h>
 #include <qsavefile.h>
 #include <qstandardpaths.h>
+
+#include <sys/types.h>
 
 #include <csignal>
 
@@ -14,6 +17,30 @@ namespace caelestia::theme {
 using Qt::StringLiterals::operator""_s;
 
 Q_LOGGING_CATEGORY(lcTheme, "caelestia.theme", QtInfoMsg)
+
+namespace {
+
+QList<pid_t> processIds(const QString& name) {
+    const auto entries = QDir(u"/proc"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+
+    QList<pid_t> pids;
+    for (const auto& entry : entries) {
+        bool isPid = false;
+        const auto pid = entry.toInt(&isPid);
+        if (!isPid)
+            continue;
+
+        QFile comm(u"/proc/%1/comm"_s.arg(entry));
+        if (!comm.open(QIODevice::ReadOnly))
+            continue;
+
+        if (QString::fromUtf8(comm.readAll()).trimmed() == name)
+            pids << pid;
+    }
+    return pids;
+}
+
+} // namespace
 
 QString configDir() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
@@ -62,22 +89,14 @@ int run(const QString& program, const QStringList& args, const QByteArray& input
     return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
 }
 
+bool processRunning(const QString& name) {
+    return !processIds(name).isEmpty();
+}
+
 void signalProcess(const QString& name, int sig) {
-    const auto entries = QDir(u"/proc"_s).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-
-    for (const auto& entry : entries) {
-        bool isPid = false;
-        const auto pid = entry.toInt(&isPid);
-        if (!isPid)
-            continue;
-
-        QFile comm(u"/proc/%1/comm"_s.arg(entry));
-        if (!comm.open(QIODevice::ReadOnly))
-            continue;
-
-        if (QString::fromUtf8(comm.readAll()).trimmed() == name)
-            kill(pid, sig);
-    }
+    const auto pids = processIds(name);
+    for (const auto pid : pids)
+        kill(pid, sig);
 }
 
 } // namespace caelestia::theme
